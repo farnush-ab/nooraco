@@ -125,3 +125,56 @@ test("in production without IPPanel, issueOtp returns 503 and stores no code", a
     env.NODE_ENV = prev;
   }
 });
+
+/* ---------- درخواست‌های هم‌زمان (بازبینی نهایی: C1، I1، I2) ---------- */
+
+test("parallel wrong guesses cannot exceed the 5-attempt limit", async () => {
+  const phone = "09131110001";
+  const code = await requestAndCaptureCode(phone);
+  const wrong = code === "000000" ? "111111" : "000000";
+  const results = await Promise.all(Array.from({ length: 20 }, () => verifyOtpLogin(phone, wrong)));
+  assert.ok(results.every((r) => r === null));
+  assert.equal((await Otp.findOne({ phone }))?.attempts, 5);
+  assert.equal(await verifyOtpLogin(phone, code), null, "the right code must be locked after 5 claimed attempts");
+});
+
+test("parallel resends of an existing code send exactly once", async () => {
+  const phone = "09131110002";
+  await requestAndCaptureCode(phone);
+  await Otp.updateOne({ phone }, { $set: { lastSentAt: new Date(Date.now() - 61_000) } });
+  const original = console.log;
+  console.log = () => {};
+  try {
+    const rs = await Promise.all(Array.from({ length: 20 }, () => issueOtp(phone)));
+    assert.equal(rs.filter((r) => r.ok).length, 1);
+    assert.ok(rs.every((r) => r.ok || r.status === 429));
+  } finally {
+    console.log = original;
+  }
+  assert.equal((await Otp.findOne({ phone }))?.sendCount, 2);
+});
+
+test("parallel first-ever requests send once and never throw", async () => {
+  const phone = "09131110003";
+  const original = console.log;
+  console.log = () => {};
+  try {
+    const rs = await Promise.all(Array.from({ length: 10 }, () => issueOtp(phone)));
+    assert.equal(rs.filter((r) => r.ok).length, 1);
+    assert.ok(rs.every((r) => r.ok || r.status === 429));
+  } finally {
+    console.log = original;
+  }
+});
+
+test("letting codes expire does not reset the hourly send window", async () => {
+  const phone = "09131110004";
+  for (let i = 0; i < 5; i++) {
+    await requestAndCaptureCode(phone);
+    await Otp.updateOne({ phone }, { $set: { expiresAt: new Date(Date.now() - 1000), lastSentAt: new Date(Date.now() - 61_000) } });
+    assert.equal(await verifyOtpLogin(phone, "123456"), null);
+  }
+  const r = await issueOtp(phone);
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.status, 429);
+});

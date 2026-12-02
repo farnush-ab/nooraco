@@ -8,6 +8,10 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
+# mongodb-memory-server (فقط برای تست) در postinstall باینری mongod را از
+# fastdl.mongodb.org دانلود می‌کند؛ روی سرور لازم نیست و ممکن است مسدود باشد.
+ENV MONGOMS_DISABLE_POSTINSTALL=1
+
 RUN npm ci
 
 

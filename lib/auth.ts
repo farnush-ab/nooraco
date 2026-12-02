@@ -30,26 +30,28 @@ export async function verifyOtpLogin(rawPhone: string, rawCode: string): Promise
   }
 
   const limits = await getOtpLimits();
-  const otp = await Otp.findOne({ phone });
-  if (!otp) return null;
-  if (otp.expiresAt.getTime() < Date.now()) {
-    await logOtp(phone, "expired", otp.attempts);
-    await Otp.deleteOne({ _id: otp._id });
-    return null;
-  }
-  if (otp.attempts >= limits.maxAttempts) {
-    await logOtp(phone, "blocked", otp.attempts);
+  /* هر تلاش پیش از مقایسه، اتمی «برداشته» می‌شود؛ وگرنه درخواست‌های هم‌زمان همه
+     attempts=0 را می‌خوانند و سقف ۵ حدس دور زده می‌شود (بازبینی نهایی، C1). */
+  const otp = await Otp.findOneAndUpdate(
+    { phone, expiresAt: { $gt: new Date() }, attempts: { $lt: limits.maxAttempts } },
+    { $inc: { attempts: 1 } },
+    { new: true }
+  );
+  if (!otp) {
+    const current = await Otp.findOne({ phone }).lean();
+    /* کدِ منقضی پاک نمی‌شود: پنجره‌ی ساعتیِ ارسال (windowStart/sendCount) روی همین
+       سند است و پاک‌کردنش سقف ۵ پیامک در ساعت را صفر می‌کرد (بازبینی نهایی، I2). */
+    if (current) await logOtp(phone, current.expiresAt.getTime() <= Date.now() ? "expired" : "blocked", current.attempts);
     return null;
   }
   if (!otpMatches(phone, code, otp.codeHash)) {
-    otp.attempts += 1;
-    await otp.save();
     await logOtp(phone, otp.attempts >= limits.maxAttempts ? "blocked" : "fail", otp.attempts);
     return null;
   }
-
-  await Otp.deleteOne({ _id: otp._id });
-  await logOtp(phone, "ok", otp.attempts + 1);
+  /* مصرف یک‌باره‌ی کد: فقط یکی از درخواست‌های هم‌زمانِ درست برنده است */
+  const consumed = await Otp.deleteOne({ _id: otp._id, codeHash: otp.codeHash });
+  if (consumed.deletedCount !== 1) return null;
+  await logOtp(phone, "ok", otp.attempts);
 
   const user = await User.findOneAndUpdate(
     { phone },

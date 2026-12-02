@@ -86,6 +86,11 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
   const existing = await Otp.findOne({ phone });
   const code = generateOtp();
 
+  const busy = (): IssueOtpResult => {
+    const wait = Math.ceil(limits.resendMs / 1000);
+    return { ok: false, status: 429, error: `لطفا ${wait} ثانیه دیگر دوباره تلاش کنید`, wait };
+  };
+
   if (existing) {
     const since = now - existing.lastSentAt.getTime();
     if (since < limits.resendMs) {
@@ -98,23 +103,38 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
       await logOtp(phone, "blocked", sendCount);
       return { ok: false, status: 429, error: "تعداد درخواست کد برای این شماره بیش از حد مجاز است" };
     }
-    existing.codeHash = hashOtp(phone, code);
-    existing.expiresAt = new Date(now + limits.ttlMs);
-    existing.attempts = 0;
-    existing.lastSentAt = new Date(now);
-    if (windowExpired) existing.windowStart = new Date(now);
-    existing.sendCount = sendCount;
-    await existing.save();
+    /* برداشتنِ اتمیِ نوبت ارسال: فقط درخواستی برنده است که همان سندی را که خوانده
+       عوض کند؛ بقیه‌ی درخواست‌های هم‌زمان ۴۲۹ می‌گیرند (بازبینی نهایی، I1). */
+    const claimed = await Otp.updateOne(
+      { _id: existing._id, lastSentAt: existing.lastSentAt, sendCount: existing.sendCount },
+      {
+        $set: {
+          codeHash: hashOtp(phone, code),
+          expiresAt: new Date(now + limits.ttlMs),
+          attempts: 0,
+          lastSentAt: new Date(now),
+          windowStart: windowExpired ? new Date(now) : existing.windowStart,
+          sendCount,
+        },
+      }
+    );
+    if (claimed.modifiedCount !== 1) return busy();
   } else {
-    await Otp.create({
-      phone,
-      codeHash: hashOtp(phone, code),
-      expiresAt: new Date(now + limits.ttlMs),
-      attempts: 0,
-      lastSentAt: new Date(now),
-      windowStart: new Date(now),
-      sendCount: 1,
-    });
+    try {
+      await Otp.create({
+        phone,
+        codeHash: hashOtp(phone, code),
+        expiresAt: new Date(now + limits.ttlMs),
+        attempts: 0,
+        lastSentAt: new Date(now),
+        windowStart: new Date(now),
+        sendCount: 1,
+      });
+    } catch (err) {
+      /* درخواست هم‌زمانِ دیگری همین الان سند را ساخت */
+      if ((err as { code?: number })?.code === 11000) return busy();
+      throw err;
+    }
   }
   await logOtp(phone, "ok");
 

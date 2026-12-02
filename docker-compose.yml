@@ -13,7 +13,7 @@ services:
       - .env
     environment:
       NODE_ENV: production
-      MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/nooraco?authSource=admin
+      MONGODB_URI: mongodb://${MONGO_USER:?MONGO_USER را در .env تنظیم کنید}:${MONGO_PASSWORD:?MONGO_PASSWORD را در .env تنظیم کنید}@mongodb:27017/nooraco?authSource=admin
     ports:
       # فقط روی localhost؛ reverse proxy (nginx/caddy) جلوی آن می‌نشیند
       - "127.0.0.1:3300:3000"
@@ -29,8 +29,9 @@ services:
     container_name: nooraco-mongodb
     restart: unless-stopped
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+      # خالی بودن این دو یعنی Mongo بدون رمز بالا بیاید؛ :? جلوی بالا آمدن را می‌گیرد
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?MONGO_USER را در .env تنظیم کنید}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD را در .env تنظیم کنید}
     # بدون پورت منتشرشده: فقط از داخل شبکه‌ی nooraco-net در دسترس است
     volumes:
       - nooraco-mongo-data:/data/db

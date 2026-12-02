@@ -31,14 +31,21 @@ async function seedOnce() {
     .map((p) => normalizePhone(p))
     .filter((p): p is string => !!p);
 
-  for (const phone of phones) {
-    const existing = await User.findOne({ phone });
-    if (!existing) {
-      await User.create({ phone, role: "owner", staffActive: true, blocked: false });
-    } else if (existing.role === "customer") {
-      existing.role = "owner";
-      existing.staffActive = true;
-      await existing.save();
+  /* ADMIN_PHONES فقط وقتی کسی را مالک می‌کند که هیچ مالکِ فعالی نیست (اولین راه‌اندازی، یا
+     بازیابی وقتی همه‌ی مالک‌ها از دست رفته‌اند). وگرنه مالکی که در پنل حذف/تنزل داده شده با هر
+     ری‌استارت دوباره مالک می‌شد (بازبینی نهایی). */
+  const hasOwner = await User.exists({ role: "owner", staffActive: { $ne: false }, blocked: { $ne: true } });
+  if (!hasOwner) {
+    for (const phone of phones) {
+      const existing = await User.findOne({ phone });
+      if (!existing) {
+        await User.create({ phone, role: "owner", staffActive: true, blocked: false });
+      } else {
+        existing.role = "owner";
+        existing.staffActive = true;
+        existing.blocked = false;
+        await existing.save();
+      }
     }
   }
 }

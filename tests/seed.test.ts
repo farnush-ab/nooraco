@@ -66,3 +66,10 @@ test("product sku is unique", async () => {
   const { _id, ...rest } = p!;
   await assert.rejects(M.Product.create({ ...rest, id: "dup" }));
 });
+
+test("an ADMIN_PHONES owner demoted in the panel stays demoted after a restart", async () => {
+  await M.User.updateOne({ phone: "09120000001" }, { $set: { role: "customer" } });
+  seed.resetSeedForTests();
+  await seed.ensureSeeded();
+  assert.equal((await M.User.findOne({ phone: "09120000001" }))?.role, "customer");
+});
