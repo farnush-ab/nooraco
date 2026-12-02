@@ -19,26 +19,31 @@ export async function saveBrand(raw: unknown): Promise<BrandInfo> {
   await ready();
   const input = asInput(raw);
   const has = (k: string) => k in input;
-  const current = (await getStoreSettings()).brand;
-  const phone = has("phone") ? toEnDigits(String(input.phone ?? "")).trim().replace(/\s+/g, " ") : current.phone;
-  if (phone && !/^[0-9+ -]{4,20}$/.test(phone)) throw new AdminError("شماره تماس فقط می‌تواند عدد، فاصله، + و - داشته باشد", 400);
-  const email = has("email") ? text(input.email, 80, "ایمیل") : current.email;
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AdminError("ایمیل نامعتبر است", 400);
-  let instagram = has("instagram") ? text(input.instagram, 40, "اینستاگرام").replace(/\s/g, "") : current.instagram;
-  if (instagram && !instagram.startsWith("@")) instagram = `@${instagram}`;
-  const minOrder = has("minOrder") ? money(input.minOrder, "حداقل مبلغ سفارش") ?? 0 : current.minOrder;
+  /* فقط فیلدهای فرستاده‌شده، هرکدام جدا ($set روی brand.<فیلد>)؛ تا ویرایش هم‌زمانِ فیلد دیگری پاک نشود */
+  const changes: Partial<BrandInfo> = {};
+  if (has("name")) changes.name = text(input.name, 40, "نام فروشگاه", true);
+  if (has("slogan")) changes.slogan = text(input.slogan, 120, "شعار");
+  if (has("address")) changes.address = text(input.address, 200, "آدرس");
+  if (has("phone")) {
+    const phone = toEnDigits(String(input.phone ?? "")).trim().replace(/\s+/g, " ");
+    if (phone && !/^[0-9+ -]{4,20}$/.test(phone)) throw new AdminError("شماره تماس فقط می‌تواند عدد، فاصله، + و - داشته باشد", 400);
+    changes.phone = phone;
+  }
+  if (has("email")) {
+    const email = text(input.email, 80, "ایمیل");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AdminError("ایمیل نامعتبر است", 400);
+    changes.email = email;
+  }
+  if (has("instagram")) {
+    const ig = text(input.instagram, 40, "اینستاگرام").replace(/\s/g, "");
+    changes.instagram = ig && !ig.startsWith("@") ? `@${ig}` : ig;
+  }
+  if (has("minOrder")) changes.minOrder = money(input.minOrder, "حداقل مبلغ سفارش") ?? 0;
 
-  const brand: BrandInfo = {
-    name: has("name") ? text(input.name, 40, "نام فروشگاه", true) : current.name,
-    slogan: has("slogan") ? text(input.slogan, 120, "شعار") : current.slogan,
-    address: has("address") ? text(input.address, 200, "آدرس") : current.address,
-    phone,
-    email,
-    instagram,
-    minOrder,
-  };
-  await setPath("brand", brand);
-  return brand;
+  const set = Object.fromEntries(Object.entries(changes).map(([k, v]) => [`brand.${k}`, v]));
+  if (Object.keys(set).length) await Settings.updateOne({ key: "store" }, { $set: set });
+  invalidateStoreCache();
+  return (await getStoreSettings()).brand;
 }
 
 export async function saveFeatures(raw: unknown): Promise<StoreFeatures> {
@@ -87,10 +92,34 @@ export async function setBlockedPhones(raw: unknown): Promise<string[]> {
     if (!out.includes(p)) out.push(p);
   }
   /* مسدودکردن شماره‌ی یک مالک فعال یعنی قفل‌شدن پنل بعد از تمام‌شدن نشست؛ بازگشتش فقط با دسترسی مستقیم به دیتابیس است */
-  const owner = await User.findOne({ phone: { $in: out }, role: "owner", staffActive: { $ne: false }, blocked: { $ne: true } }).select("phone").lean();
-  if (owner) throw new AdminError(`شماره‌ی ${owner.phone} مال یک مالک فعال است و مسدود نمی‌شود؛ اگر لازم است، اول از «تیم ادمین» نقشش را عوض کنید`, 400);
+  await assertNotActiveOwner(out);
   await setPath("blockedPhones", out);
   return out;
+}
+
+async function assertNotActiveOwner(phones: string[]) {
+  const owner = await User.findOne({ phone: { $in: phones }, role: "owner", staffActive: { $ne: false }, blocked: { $ne: true } }).select("phone").lean();
+  if (owner) throw new AdminError(`شماره‌ی ${owner.phone} مال یک مالک فعال است و مسدود نمی‌شود؛ اگر لازم است، اول از «تیم ادمین» نقشش را عوض کنید`, 400);
+}
+
+/** افزودن یک شماره با $addToSet — دو افزودنِ هم‌زمان هر دو می‌مانند */
+export async function addBlockedPhone(raw: unknown): Promise<string[]> {
+  await ready();
+  const p = normalizePhone(String(raw ?? ""));
+  if (!p) throw new AdminError(`شماره‌ی نامعتبر: ${String(raw)}`, 400);
+  await assertNotActiveOwner([p]);
+  await Settings.updateOne({ key: "store" }, { $addToSet: { blockedPhones: p } });
+  invalidateStoreCache();
+  return (await getStoreSettings()).blockedPhones;
+}
+
+export async function removeBlockedPhone(raw: unknown): Promise<string[]> {
+  await ready();
+  const p = normalizePhone(String(raw ?? ""));
+  if (!p) throw new AdminError(`شماره‌ی نامعتبر: ${String(raw)}`, 400);
+  await Settings.updateOne({ key: "store" }, { $pull: { blockedPhones: p } });
+  invalidateStoreCache();
+  return (await getStoreSettings()).blockedPhones;
 }
 
 export interface OtpLogEntry {

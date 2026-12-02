@@ -87,3 +87,22 @@ test("an active owner's phone cannot be blocked (no self lock-out)", async () =>
   assert.equal(e.status, 400);
   assert.match(e.message || "", /مالک/);
 });
+
+test("two blocklist additions at the same moment both survive", async () => {
+  await S.setBlockedPhones([]);
+  await Promise.all([S.addBlockedPhone("09135550001"), S.addBlockedPhone("۰۹۱۳۵۵۵۰۰۰۲")]);
+  cs.invalidateStoreCache();
+  assert.deepEqual([...(await cs.getStoreSettings()).blockedPhones].sort(), ["09135550001", "09135550002"]);
+  await S.removeBlockedPhone("09135550001");
+  cs.invalidateStoreCache();
+  assert.deepEqual((await cs.getStoreSettings()).blockedPhones, ["09135550002"]);
+  assert.equal((await fail(S.addBlockedPhone("abc"))).status, 400);
+});
+
+test("two brand edits of different fields at the same moment both survive", async () => {
+  await Promise.all([S.saveBrand({ email: "both@nooraco.ir" }), S.saveBrand({ phone: "021 5555 6666" })]);
+  cs.invalidateStoreCache();
+  const b = (await cs.getStoreSettings()).brand;
+  assert.equal(b.email, "both@nooraco.ir");
+  assert.equal(b.phone, "021 5555 6666");
+});

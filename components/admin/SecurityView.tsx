@@ -52,7 +52,9 @@ export function SecurityView({ state, reload }: SectionViewProps) {
     await loadLog();
   });
 
-  const saveBlocked = (list: string[]) => run("/api/admin/security", { method: "PATCH", body: { blockedPhones: list } }, "ذخیره شد");
+  /* افزودن/حذف تکی روی سرور، تا ویرایش هم‌زمانِ مالک دیگری پاک نشود */
+  const addBlocked = (phone: string) => run("/api/admin/security", { method: "PATCH", body: { addBlocked: phone } }, "ذخیره شد");
+  const removeBlocked = (phone: string) => run("/api/admin/security", { method: "PATCH", body: { removeBlocked: phone } }, "ذخیره شد");
 
   return (
     <div>
@@ -103,7 +105,7 @@ export function SecurityView({ state, reload }: SectionViewProps) {
             onSubmit={(e) => {
               e.preventDefault();
               if (!newPhone.trim()) return;
-              void saveBlocked([...blocked, newPhone]).then((ok) => ok && setNewPhone(""));
+              void addBlocked(newPhone).then((ok) => ok && setNewPhone(""));
             }}
           >
             <Field label="افزودن شماره" htmlFor="blk-new">
@@ -118,7 +120,7 @@ export function SecurityView({ state, reload }: SectionViewProps) {
               {blocked.map((p) => (
                 <li key={p}>
                   <span dir="ltr">{p}</span>
-                  <Button size="sm" variant="ghost" aria-label={`حذف ${p}`} onClick={() => void saveBlocked(blocked.filter((x) => x !== p))} disabled={busy}>
+                  <Button size="sm" variant="ghost" aria-label={`حذف ${p}`} onClick={() => void removeBlocked(p)} disabled={busy}>
                     <Trash2 aria-hidden />
                   </Button>
                 </li>

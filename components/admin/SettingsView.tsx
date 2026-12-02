@@ -53,7 +53,10 @@ export function SettingsView({ state, reload }: SectionViewProps) {
         className="adm-card"
         onSubmit={(e) => {
           e.preventDefault();
-          void run("/api/admin/settings", { method: "PATCH", body: { brand } }, "ذخیره شد");
+          /* فقط فیلدهای عوض‌شده؛ تا ویرایش هم‌زمانِ مالک دیگری روی فیلدهای دیگر پاک نشود */
+          const original = toDraft(state.settings.brand);
+          const changed = Object.fromEntries(Object.entries(brand).filter(([k, v]) => original[k as keyof BrandDraft] !== v));
+          void run("/api/admin/settings", { method: "PATCH", body: { brand: changed } }, "ذخیره شد");
         }}
       >
         <div className="adm-card-head">
