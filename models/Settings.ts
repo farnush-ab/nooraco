@@ -14,6 +14,7 @@ const SettingsSchema = new Schema<SettingsDoc>(
     brand: { type: Schema.Types.Mixed, required: true },
     otp: { type: Schema.Types.Mixed, required: true },
     features: { type: Schema.Types.Mixed, required: true },
+    content: { type: Schema.Types.Mixed },
     blockedPhones: { type: [String], default: [] },
   },
   { timestamps: true }

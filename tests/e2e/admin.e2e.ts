@@ -166,6 +166,42 @@ const csvCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const contentCheck: Check = async (page, width) => {
+  const label = `/admin?s=content@${width}`;
+  assert.equal(await panelTitle(page), "محتوای سایت", label);
+  const dialog = page.getByRole("dialog");
+  const title = `مطلب آزمایشی ${width}`;
+
+  // مجله: پیش‌نویس با کاور، بعد انتشار
+  await page.getByRole("button", { name: "افزودن مطلب" }).click();
+  await dialog.getByLabel("عنوان", { exact: true }).fill(title);
+  await dialog.getByLabel("متن", { exact: true }).fill("متن آزمایشی مطلب");
+  await dialog.locator('input[type="file"]').setInputFiles(FIXTURE_PNG);
+  await dialog.locator(".adm-image img").first().waitFor({ timeout: 15_000 });
+  assert.equal(await dialog.getByRole("switch", { name: "منتشر شود" }).getAttribute("aria-checked"), "false", `${label}: new post starts as draft`);
+  await expectNoHorizontalScroll(page, `${label} post form`);
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+  await visible(page, title).click();
+  await dialog.getByRole("switch", { name: "منتشر شود" }).click();
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+
+  // سؤالات
+  await page.getByRole("tab", { name: "سؤالات متداول" }).click();
+  await visible(page, "چگونه سفارشم را پیگیری کنم؟").click();
+  await dialog.getByLabel("جواب").fill(`جواب تازه ${width}`);
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+
+  // آمار
+  await page.getByRole("tab", { name: "آمار صفحه‌ی اصلی" }).click();
+  await page.getByLabel("عدد ردیف ۱").fill("13");
+  await page.getByRole("button", { name: "ذخیره‌ی آمار" }).click();
+  await expectToast(page, "ذخیره شد");
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
@@ -174,4 +210,5 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=machines", session: owner, check: machinesCheck },
   { path: "/admin?s=products", session: owner, check: productsCheck, ignoreConsole: [/status of 409/] },
   { path: "/admin?s=products&t=csv", session: owner, check: csvCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=content", session: owner, check: contentCheck },
 ];

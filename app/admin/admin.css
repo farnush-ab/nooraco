@@ -363,3 +363,19 @@ fieldset.adm-field { border: 0; padding: 0; margin: 0; }
   .adm-head-actions { width: 100%; }
   .adm-head-actions > * { flex: 1; }
 }
+
+/* زبانه‌ها و محتوا */
+.adm-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 16px; border-bottom: 1px solid var(--adm-line); }
+.adm-tabs::-webkit-scrollbar { display: none; }
+.adm-tabs button { min-height: 44px; padding: 0 16px; white-space: nowrap; font-size: 0.88rem; color: var(--adm-ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.adm-tabs button.on { color: var(--adm-ink); font-weight: 700; border-bottom-color: var(--adm-accent); }
+.adm-tabs button:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: -2px; }
+.adm-toolbar-end { justify-content: flex-end; }
+.adm-field textarea.tall { min-height: 220px; }
+.adm-stat-row { border: 1px solid var(--adm-line); border-radius: var(--adm-radius); padding: 12px 14px; margin: 12px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.adm-stat-row legend { font-size: 0.78rem; font-weight: 700; padding: 0 6px; }
+.adm-form-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 767.98px) {
+  .adm-stat-row { grid-template-columns: 1fr 1fr; }
+  .adm-form-actions > * { flex: 1; }
+}

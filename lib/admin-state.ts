@@ -1,6 +1,8 @@
 import { getCatalogMeta, getStoreSettings, type CatalogMeta } from "@/lib/catalog-server";
 import { ROLE_SECTIONS, canAccessSection, type AdminSection, type StaffRole } from "@/lib/roles";
 import type { StoreSettings } from "@/lib/store-settings";
+import type { Faq, Post } from "@/lib/catalog-types";
+import { listFaqs, listPosts } from "@/lib/admin/content";
 import type { StaffUser } from "@/lib/admin-auth";
 import { Product } from "@/models/Product";
 import { User } from "@/models/User";
@@ -21,7 +23,9 @@ export interface AdminState {
   };
   /** دسته/برند/مدل چرخ — برای نقش‌هایی که یکی از بخش‌های کاتالوگ را می‌بینند */
   catalog?: CatalogMeta;
-  settings: Pick<StoreSettings, "brand" | "features">;
+  /** همه‌ی مطالب (با پیش‌نویس‌ها) و سؤالات — برای نقش‌هایی که بخش محتوا را می‌بینند */
+  content?: { posts: Post[]; faqs: Faq[] };
+  settings: Pick<StoreSettings, "brand" | "features" | "content">;
 }
 
 const CATALOG_SECTIONS: AdminSection[] = ["products", "categories", "brands", "machines", "content"];
@@ -58,6 +62,7 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
       productsByMachine: byMachine,
     },
     ...(CATALOG_SECTIONS.some((s) => canAccessSection(user.role, s)) ? { catalog: meta } : {}),
-    settings: { brand: settings.brand, features: settings.features },
+    ...(canAccessSection(user.role, "content") ? { content: { posts: await listPosts(), faqs: await listFaqs() } } : {}),
+    settings: { brand: settings.brand, features: settings.features, content: settings.content },
   };
 }

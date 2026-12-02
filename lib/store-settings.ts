@@ -1,4 +1,5 @@
 import { OTP_DEFAULTS, type OtpLimits } from "@/lib/otp-config";
+import type { SiteStat } from "@/lib/catalog-types";
 
 export interface BrandInfo {
   name: string;
@@ -20,10 +21,16 @@ export interface StoreFeatures {
   vpnNotice: boolean;
 }
 
+export interface SiteContentSettings {
+  /** چهار عدد بخش آمار صفحه‌ی اصلی */
+  stats: SiteStat[];
+}
+
 export interface StoreSettings {
   brand: BrandInfo;
   otp: OtpLimits;
   features: StoreFeatures;
+  content: SiteContentSettings;
   blockedPhones: string[];
 }
 
@@ -39,5 +46,14 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   },
   otp: { ...OTP_DEFAULTS },
   features: { maintenance: false, onlinePay: false, vpnNotice: false },
+  /* همان اعداد components/Stats.tsx */
+  content: {
+    stats: [
+      { value: 12, suffix: "+", label: "سال سابقه", en: "years" },
+      { value: 6000, suffix: "+", label: "کد کالا", en: "SKUs" },
+      { value: 32, suffix: "", label: "استان", en: "provinces" },
+      { value: 99, suffix: "٪", label: "رضایت", en: "satisfaction" },
+    ],
+  },
   blockedPhones: [],
 };

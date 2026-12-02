@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCatalogMeta, getFeaturedProducts, getStoreSettings } from "@/lib/catalog-server";
+import { getCatalogMeta, getContent, getFeaturedProducts, getStoreSettings } from "@/lib/catalog-server";
 
 export const runtime = "nodejs";
 /* بدون این، Next این مسیر را در زمان بیلد اجرا و نتیجه را ثابت می‌کند؛ یعنی هر
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const [meta, featured, settings] = await Promise.all([getCatalogMeta(), getFeaturedProducts(), getStoreSettings()]);
+    const [meta, featured, settings, content] = await Promise.all([getCatalogMeta(), getFeaturedProducts(), getStoreSettings(), getContent()]);
     return NextResponse.json({
       categories: meta.categories,
       brands: meta.brands,
@@ -16,6 +16,7 @@ export async function GET() {
       featured,
       brand: settings.brand,
       features: settings.features,
+      content,
     });
   } catch (err) {
     console.error(err);

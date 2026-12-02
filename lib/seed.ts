@@ -1,5 +1,7 @@
 import { dbConnect } from "@/lib/mongodb";
-import { SEED_BRANDS, SEED_CATEGORIES, SEED_PRODUCTS } from "@/lib/seed-data";
+import { SEED_BRANDS, SEED_CATEGORIES, SEED_FAQS, SEED_POSTS, SEED_PRODUCTS } from "@/lib/seed-data";
+import { Faq } from "@/models/Faq";
+import { Post } from "@/models/Post";
 import { DEFAULT_SETTINGS } from "@/lib/store-settings";
 import { normalizePhone } from "@/lib/phone";
 import { Brand } from "@/models/Brand";
@@ -24,6 +26,12 @@ async function seedOnce() {
   }
   if ((await Product.countDocuments()) === 0) {
     await Product.insertMany(SEED_PRODUCTS.map((p, i) => ({ ...p, sort: i })));
+  }
+  if ((await Post.countDocuments()) === 0) {
+    await Post.insertMany(SEED_POSTS.map((p) => ({ ...p, publishedAt: new Date(p.publishedAt) })));
+  }
+  if ((await Faq.countDocuments()) === 0) {
+    await Faq.insertMany(SEED_FAQS.map((f, i) => ({ ...f, sort: i })));
   }
   if (!(await Settings.findOne({ key: "store" }))) {
     await Settings.create({ key: "store", ...DEFAULT_SETTINGS });

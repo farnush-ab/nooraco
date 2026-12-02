@@ -1,8 +1,18 @@
 import { dbConnect } from "@/lib/mongodb";
 import { ensureSeeded } from "@/lib/seed";
 import { DEFAULT_SETTINGS, type StoreSettings } from "@/lib/store-settings";
-import type { Brand as BrandT, Category as CategoryT, Machine as MachineT, Product as ProductT } from "@/lib/catalog-types";
+import type {
+  Brand as BrandT,
+  Category as CategoryT,
+  Faq as FaqT,
+  Machine as MachineT,
+  Post as PostT,
+  Product as ProductT,
+  SiteStat,
+} from "@/lib/catalog-types";
 import { Brand } from "@/models/Brand";
+import { Faq } from "@/models/Faq";
+import { Post } from "@/models/Post";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
 import { Product } from "@/models/Product";
@@ -99,5 +109,33 @@ export async function getFeaturedProducts(): Promise<ProductT[]> {
     await ready();
     const docs = await Product.find({ featured: true }).sort({ sort: 1 }).lean();
     return docs.map((d) => clean<ProductT>(d as unknown as Record<string, unknown>));
+  });
+}
+
+export interface PublicContent {
+  posts: PostT[];
+  faqs: FaqT[];
+  stats: SiteStat[];
+}
+
+export function toPost(doc: unknown): PostT {
+  const p = clean<Omit<PostT, "publishedAt"> & { publishedAt: Date | string }>(doc as Record<string, unknown>);
+  return { ...p, publishedAt: new Date(p.publishedAt).toISOString() };
+}
+
+/** محتوای منتشرشده برای سایت: مجله (جدیدترین اول)، سؤالات (به ترتیب) و آمار */
+export async function getContent(): Promise<PublicContent> {
+  return cached("content", async () => {
+    await ready();
+    const [posts, faqs, settings] = await Promise.all([
+      Post.find({ published: true }).sort({ publishedAt: -1 }).lean(),
+      Faq.find({ published: true }).sort({ sort: 1 }).lean(),
+      getStoreSettings(),
+    ]);
+    return {
+      posts: posts.map(toPost),
+      faqs: faqs.map((d) => clean<FaqT>(d as unknown as Record<string, unknown>)),
+      stats: settings.content.stats,
+    };
   });
 }

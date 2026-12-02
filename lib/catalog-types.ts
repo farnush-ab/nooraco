@@ -48,6 +48,40 @@ export interface Machine {
   sort: number;
 }
 
+export type PostTag = "product" | "guide" | "event" | "news";
+export const POST_TAGS: PostTag[] = ["product", "guide", "event", "news"];
+export const POST_TAG_LABEL: Record<PostTag, string> = { product: "محصول", guide: "راهنما", event: "رویداد", news: "خبر" };
+
+/** مقاله‌ی مجله */
+export interface Post {
+  id: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  cover: string;
+  tag: PostTag;
+  readMinutes: number;
+  published: boolean;
+  /** ISO */
+  publishedAt: string;
+}
+
+export interface Faq {
+  id: string;
+  q: string;
+  a: string;
+  published: boolean;
+  sort: number;
+}
+
+/** یکی از چهار عدد بخش آمار صفحه‌ی اصلی */
+export interface SiteStat {
+  value: number;
+  suffix: string;
+  label: string;
+  en: string;
+}
+
 export interface ProductVariant {
   id: string;
   label: string;
