@@ -25,7 +25,8 @@ export interface AdminState {
   catalog?: CatalogMeta;
   /** همه‌ی مطالب (با پیش‌نویس‌ها) و سؤالات — برای نقش‌هایی که بخش محتوا را می‌بینند */
   content?: { posts: Post[]; faqs: Faq[] };
-  settings: Pick<StoreSettings, "brand" | "features" | "content">;
+  /** otp و blockedPhones فقط برای کسی که بخش «ورود و OTP» را می‌بیند */
+  settings: Pick<StoreSettings, "brand" | "features" | "content"> & Partial<Pick<StoreSettings, "otp" | "blockedPhones">>;
 }
 
 const CATALOG_SECTIONS: AdminSection[] = ["products", "categories", "brands", "machines", "content"];
@@ -63,6 +64,11 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     },
     ...(CATALOG_SECTIONS.some((s) => canAccessSection(user.role, s)) ? { catalog: meta } : {}),
     ...(canAccessSection(user.role, "content") ? { content: { posts: await listPosts(), faqs: await listFaqs() } } : {}),
-    settings: { brand: settings.brand, features: settings.features, content: settings.content },
+    settings: {
+      brand: settings.brand,
+      features: settings.features,
+      content: settings.content,
+      ...(canAccessSection(user.role, "security") ? { otp: settings.otp, blockedPhones: settings.blockedPhones } : {}),
+    },
   };
 }

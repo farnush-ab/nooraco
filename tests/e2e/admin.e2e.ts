@@ -202,6 +202,42 @@ const contentCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const settingsCheck: Check = async (page, width, { base }) => {
+  const label = `/admin?s=settings@${width}`;
+  assert.equal(await panelTitle(page), "تنظیمات فروشگاه", label);
+  const phone = `021-3333-${width}`;
+  await page.getByLabel("شماره تماس").fill(phone);
+  await page.getByRole("button", { name: "ذخیره‌ی اطلاعات" }).click();
+  await expectToast(page, "ذخیره شد");
+
+  // حالت تعمیر با تأیید → بنر؛ خاموش → بنر می‌رود
+  await page.getByRole("switch", { name: "حالت تعمیر (فروشگاه بسته)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "روشن شود" }).click();
+  await page.locator(".adm-maintenance-banner").waitFor({ timeout: 15_000 });
+  await page.getByRole("switch", { name: "حالت تعمیر (فروشگاه بسته)" }).click();
+  await page.locator(".adm-maintenance-banner").waitFor({ state: "detached", timeout: 15_000 });
+  await expectNoHorizontalScroll(page, label);
+
+  await page.goto(`${base}/admin?s=dashboard`, { waitUntil: "domcontentloaded" });
+  await visible(page, phone).waitFor({ timeout: 30_000 });
+};
+
+const securityCheck: Check = async (page, width) => {
+  const label = `/admin?s=security@${width}`;
+  assert.equal(await panelTitle(page), "ورود و OTP", label);
+  await page.getByRole("heading", { name: "آخرین ورودها" }).waitFor();
+  const blocked = width === 390 ? "09129990390" : "09129991280";
+  await page.getByLabel("افزودن شماره").fill(blocked);
+  await page.getByRole("button", { name: "افزودن", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+  await page.getByRole("button", { name: `حذف ${blocked}` }).click();
+  await expectToast(page, "ذخیره شد");
+  await page.getByLabel("حداکثر تلاش برای هر کد").fill("5");
+  await page.getByRole("button", { name: "ذخیره‌ی محدودیت‌ها" }).click();
+  await expectToast(page, "ذخیره شد");
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
@@ -211,4 +247,6 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=products", session: owner, check: productsCheck, ignoreConsole: [/status of 409/] },
   { path: "/admin?s=products&t=csv", session: owner, check: csvCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=content", session: owner, check: contentCheck },
+  { path: "/admin?s=settings", session: owner, check: settingsCheck },
+  { path: "/admin?s=security", session: owner, check: securityCheck },
 ];
