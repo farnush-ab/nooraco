@@ -7,6 +7,7 @@ import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
 import { Product } from "@/models/Product";
 import { Settings } from "@/models/Settings";
+import { globalSingleton } from "@/lib/global-store";
 
 /* کش کوتاه: هر تغییر در پنل باید بعد از نوشتن invalidateStoreCache() را صدا بزند
    تا سایت فوراً آن را ببیند. */
@@ -16,7 +17,8 @@ interface Entry<T> {
   at: number;
   value: Promise<T>;
 }
-const cache = new Map<string, Entry<unknown>>();
+/* روی globalThis، تا invalidate در یک route کش همه‌ی routeها را خالی کند */
+const cache = globalSingleton("store-cache", () => new Map<string, Entry<unknown>>());
 
 export function invalidateStoreCache() {
   cache.clear();

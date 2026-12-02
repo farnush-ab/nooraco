@@ -6,13 +6,9 @@ import { ensureSeeded } from "@/lib/seed";
 import { canAccessSection, canMutate, isStaffRole, type AdminSection, type MutateAction, type StaffRole } from "@/lib/roles";
 import { User, type UserDoc } from "@/models/User";
 
-export class AdminError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
+import { AdminError } from "@/lib/admin-error";
+
+export { AdminError };
 
 export type StaffUser = UserDoc & { id: string; role: StaffRole };
 

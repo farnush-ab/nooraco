@@ -25,13 +25,13 @@ export function DashboardView({ state }: SectionViewProps) {
       </div>
 
       <div className="adm-stat-grid">
-        {STATS.map(({ key, label, icon: Icon }) => (
+        {STATS.filter(({ key }) => state.counts[key] !== null).map(({ key, label, icon: Icon }) => (
           <div key={key} className="adm-stat-card" data-stat={key}>
             <span className="adm-stat-label">
               <Icon aria-hidden />
               {label}
             </span>
-            <span className="adm-stat-value">{fa(state.counts[key])}</span>
+            <span className="adm-stat-value">{fa(state.counts[key] ?? 0)}</span>
           </div>
         ))}
       </div>

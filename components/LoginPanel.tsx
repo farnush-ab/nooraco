@@ -68,6 +68,8 @@ export default function LoginPanel({ callbackUrl }: { callbackUrl: string }) {
       }
       router.replace(callbackUrl);
       router.refresh();
+    } catch {
+      setError("ارتباط با سرور برقرار نشد");
     } finally {
       setBusy(false);
     }

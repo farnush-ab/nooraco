@@ -23,6 +23,8 @@ interface PageCase {
   /** کوکی نشست برای صفحات نیازمند ورود (برنامه‌های بعد) */
   session?: () => Promise<string>;
   check?: Check;
+  /** خطاهای کنسولی که این صفحه عمداً می‌سازد (مثلاً درخواستِ قطع‌شده) */
+  ignoreConsole?: RegExp[];
 }
 
 /* خطاهای شبکه‌ی بیرونی در محیط بسته (مثلاً Google Fonts) خطای صفحه نیستند */
@@ -135,9 +137,29 @@ const adminCheck: Check = async (page, width, { base }) => {
   assert.equal(new URL(page.url()).pathname, "/", `${label}: customer redirect`);
 };
 
+/** قطع شبکه هنگام بررسی کد → پیام خطا، نه سکوت */
+const loginNetworkCheck: Check = async (page, width, { serverLog }) => {
+  const label = `/login(offline)@${width}`;
+  const number = width === 390 ? "09121240390" : "09121241280";
+  await page.locator('input[name="phone"]').fill(number);
+  await page.locator('button[type="submit"]').click();
+  const code = page.locator('input[name="code"]');
+  await code.waitFor({ timeout: 30_000 });
+  let otp = "";
+  for (let i = 0; i < 40 && !otp; i++) {
+    otp = serverLog().match(new RegExp(`${number} → (\\d{6})`))?.[1] || "";
+    if (!otp) await page.waitForTimeout(250);
+  }
+  assert.ok(otp, `${label}: otp not found`);
+  await page.route("**/api/auth/callback/**", (r) => r.abort());
+  await code.fill(otp);
+  await page.getByRole("alert").filter({ hasText: "ارتباط با سرور برقرار نشد" }).waitFor({ timeout: 10_000 });
+};
+
 export const PAGES: PageCase[] = [
   { path: "/" },
   { path: "/login?callbackUrl=%2F", check: loginCheck },
+  { path: "/login?callbackUrl=%2Faccount", check: loginNetworkCheck, ignoreConsole: [/net::ERR_FAILED/] },
   { path: "/admin", session: () => sessionFor("owner", "09120004444"), check: adminCheck },
 ];
 
@@ -187,7 +209,7 @@ async function main() {
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(String(e)));
         page.on("console", (m) => {
-          if (m.type() === "error" && !IGNORED_CONSOLE.some((r) => r.test(m.text()))) errors.push(m.text());
+          if (m.type() === "error" && !IGNORED_CONSOLE.some((r) => r.test(m.text())) && !(pc.ignoreConsole || []).some((r) => r.test(m.text()))) errors.push(m.text());
         });
         try {
           const res = await page.goto(base + pc.path, { waitUntil: "domcontentloaded" });

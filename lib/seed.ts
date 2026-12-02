@@ -8,7 +8,10 @@ import { Product } from "@/models/Product";
 import { Settings } from "@/models/Settings";
 import { User } from "@/models/User";
 
-let seeding: Promise<void> | null = null;
+import { globalSingleton } from "@/lib/global-store";
+
+/* روی globalThis تا دو bundle هم‌زمان seed نکنند (E11000 در اولین بالا آمدن) */
+const state = globalSingleton("seed", () => ({ seeding: null as Promise<void> | null }));
 
 async function seedOnce() {
   await dbConnect();
@@ -52,16 +55,16 @@ async function seedOnce() {
 
 /** یک‌بار در هر پروسه: کالکشن‌های خالی را از داده‌ی لندینگ پر می‌کند و ADMIN_PHONES را مالک می‌کند. */
 export async function ensureSeeded() {
-  if (!seeding) {
-    seeding = seedOnce().catch((err) => {
-      seeding = null;
+  if (!state.seeding) {
+    state.seeding = seedOnce().catch((err) => {
+      state.seeding = null;
       throw err;
     });
   }
-  await seeding;
+  await state.seeding;
 }
 
 /** فقط برای تست: اجازه می‌دهد ensureSeeded دوباره اجرا شود (مثل شروع یک پروسه‌ی تازه). */
 export function resetSeedForTests() {
-  seeding = null;
+  state.seeding = null;
 }

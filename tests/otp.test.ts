@@ -178,3 +178,11 @@ test("letting codes expire does not reset the hourly send window", async () => {
   assert.equal(r.ok, false);
   if (!r.ok) assert.equal(r.status, 429);
 });
+
+test("a too-early resend is refused and logged", async () => {
+  const phone = "09131110005";
+  await requestAndCaptureCode(phone);
+  const r = await issueOtp(phone);
+  assert.equal(r.ok, false);
+  assert.ok(await OtpLog.findOne({ phone, result: "blocked" }));
+});

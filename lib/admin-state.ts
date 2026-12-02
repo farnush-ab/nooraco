@@ -1,5 +1,5 @@
 import { getCatalogMeta, getStoreSettings } from "@/lib/catalog-server";
-import { ROLE_SECTIONS, type AdminSection, type StaffRole } from "@/lib/roles";
+import { ROLE_SECTIONS, canAccessSection, type AdminSection, type StaffRole } from "@/lib/roles";
 import type { StoreSettings } from "@/lib/store-settings";
 import type { StaffUser } from "@/lib/admin-auth";
 import { Product } from "@/models/Product";
@@ -8,7 +8,8 @@ import { User } from "@/models/User";
 export interface AdminState {
   me: { name: string; phone: string; role: StaffRole };
   sections: AdminSection[];
-  counts: { products: number; categories: number; brands: number; machines: number; customers: number };
+  /** customers فقط برای نقش‌هایی که بخش مشتریان را می‌بینند؛ وگرنه null */
+  counts: { products: number; categories: number; brands: number; machines: number; customers: number | null };
   settings: Pick<StoreSettings, "brand" | "features">;
 }
 
@@ -17,7 +18,7 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     getCatalogMeta(),
     getStoreSettings(),
     Product.countDocuments(),
-    User.countDocuments({ role: "customer" }),
+    canAccessSection(user.role, "customers") ? User.countDocuments({ role: "customer" }) : Promise.resolve(null),
   ]);
   return {
     me: { name: user.name || "", phone: user.phone, role: user.role },

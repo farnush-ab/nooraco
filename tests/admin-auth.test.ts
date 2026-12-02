@@ -74,7 +74,7 @@ test("admin state counts and sections follow the role", async () => {
   assert.equal(s.counts.categories, 7);
   assert.equal(s.counts.brands, 10);
   assert.equal(s.counts.machines, 0);
-  assert.ok(s.counts.customers >= 1);
+  assert.equal(s.counts.customers, null);
   assert.equal(s.me.role, "catalog");
   assert.ok(!s.sections.includes("orders"));
   assert.ok(s.sections.includes("products"));
@@ -85,4 +85,11 @@ test("adminErrorResponse maps AdminError to its status", async () => {
   const res = A.adminErrorResponse(new A.AdminError("x", 403));
   assert.equal(res.status, 403);
   assert.deepEqual(await res.json(), { error: "x" });
+});
+
+test("catalog role gets no customer count; owner does", async () => {
+  const c = await User.create({ phone: "09121000007", role: "catalog" });
+  const o = await User.create({ phone: "09121000008", role: "owner" });
+  assert.equal((await buildAdminState(await A.staffFromSession(session(c._id)))).counts.customers, null);
+  assert.equal(typeof (await buildAdminState(await A.staffFromSession(session(o._id)))).counts.customers, "number");
 });
