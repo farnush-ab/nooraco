@@ -30,6 +30,7 @@ import { ProductsView } from "./ProductsView";
 import { ContentView } from "./ContentView";
 import { SettingsView } from "./SettingsView";
 import { SecurityView } from "./SecurityView";
+import { TeamView } from "./TeamView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -57,7 +58,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد" },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
-  { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد" },
+  { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
   { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات" },
   { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات" },
   { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا", View: ContentView },

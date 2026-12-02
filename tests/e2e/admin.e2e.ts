@@ -238,6 +238,36 @@ const securityCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const teamCheck: Check = async (page, width) => {
+  const label = `/admin?s=team@${width}`;
+  assert.equal(await panelTitle(page), "تیم ادمین", label);
+  const name = `مدیر کاتالوگ ${width}`;
+  const phone = width === 390 ? "09120001390" : "09120001280";
+  const dialog = page.getByRole("dialog");
+
+  await visible(page, "شما").waitFor();
+  await page.getByRole("button", { name: "افزودن عضو" }).click();
+  await dialog.getByLabel("نام", { exact: true }).fill(name);
+  await dialog.getByLabel("شماره موبایل").fill(phone);
+  await dialog.getByLabel("نقش").selectOption({ label: "مدیر کاتالوگ" });
+  await expectNoHorizontalScroll(page, `${label} form`);
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+  await visible(page, name).waitFor();
+
+  await page.getByRole("button", { name: `تعلیق ${name}` }).filter({ visible: true }).first().click();
+  await expectToast(page, "ذخیره شد");
+  await page.getByRole("button", { name: `فعال‌سازی ${name}` }).filter({ visible: true }).first().click();
+  await expectToast(page, "ذخیره شد");
+  await page.getByRole("button", { name: `حذف ${name} از تیم` }).filter({ visible: true }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "حذف از تیم" }).click();
+  await expectToast(page, "حذف شد");
+  for (let i = 0; i < 40 && (await page.getByText(name).filter({ visible: true }).count()); i++) await page.waitForTimeout(250);
+  assert.equal(await page.getByText(name).filter({ visible: true }).count(), 0, `${label}: removed member gone`);
+  assert.equal(await page.getByRole("button", { name: /از تیم$/ }).filter({ visible: true }).count(), 0, `${label}: own row has no remove button`);
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
@@ -249,4 +279,5 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=content", session: owner, check: contentCheck },
   { path: "/admin?s=settings", session: owner, check: settingsCheck },
   { path: "/admin?s=security", session: owner, check: securityCheck },
+  { path: "/admin?s=team", session: owner, check: teamCheck },
 ];

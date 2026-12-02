@@ -3,6 +3,7 @@ import { ROLE_SECTIONS, canAccessSection, type AdminSection, type StaffRole } fr
 import type { StoreSettings } from "@/lib/store-settings";
 import type { Faq, Post } from "@/lib/catalog-types";
 import { listFaqs, listPosts } from "@/lib/admin/content";
+import { listTeam, type TeamMember } from "@/lib/admin/team";
 import type { StaffUser } from "@/lib/admin-auth";
 import { Product } from "@/models/Product";
 import { User } from "@/models/User";
@@ -25,6 +26,8 @@ export interface AdminState {
   catalog?: CatalogMeta;
   /** همه‌ی مطالب (با پیش‌نویس‌ها) و سؤالات — برای نقش‌هایی که بخش محتوا را می‌بینند */
   content?: { posts: Post[]; faqs: Faq[] };
+  /** فقط برای کسی که بخش تیم را می‌بیند (مالک) */
+  team?: TeamMember[];
   /** otp و blockedPhones فقط برای کسی که بخش «ورود و OTP» را می‌بیند */
   settings: Pick<StoreSettings, "brand" | "features" | "content"> & Partial<Pick<StoreSettings, "otp" | "blockedPhones">>;
 }
@@ -64,6 +67,7 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     },
     ...(CATALOG_SECTIONS.some((s) => canAccessSection(user.role, s)) ? { catalog: meta } : {}),
     ...(canAccessSection(user.role, "content") ? { content: { posts: await listPosts(), faqs: await listFaqs() } } : {}),
+    ...(canAccessSection(user.role, "team") ? { team: await listTeam() } : {}),
     settings: {
       brand: settings.brand,
       features: settings.features,
