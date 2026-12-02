@@ -1,0 +1,46 @@
+# نوراکو روی سرور خودش: اپ Next.js + MongoDB اختصاصی.
+# اجرا:  docker compose up -d --build
+# مقادیر از فایل .env کنار همین فایل خوانده می‌شوند (نمونه: .env.example).
+services:
+  nooraco:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nooraco:latest
+    container_name: nooraco
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/nooraco?authSource=admin
+    ports:
+      # فقط روی localhost؛ reverse proxy (nginx/caddy) جلوی آن می‌نشیند
+      - "127.0.0.1:3300:3000"
+    volumes:
+      - nooraco-uploads:/app/uploads
+    depends_on:
+      - mongodb
+    networks:
+      - nooraco-net
+
+  mongodb:
+    image: mongo:7
+    container_name: nooraco-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    # بدون پورت منتشرشده: فقط از داخل شبکه‌ی nooraco-net در دسترس است
+    volumes:
+      - nooraco-mongo-data:/data/db
+    networks:
+      - nooraco-net
+
+networks:
+  nooraco-net:
+    driver: bridge
+
+volumes:
+  nooraco-uploads:
+  nooraco-mongo-data:
