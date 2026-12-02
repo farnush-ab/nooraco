@@ -12,6 +12,18 @@ export interface WholesaleRequest {
   requestedAt: Date | null;
 }
 
+/** آدرس ذخیره‌شده‌ی مشتری؛ حداکثر ۵ */
+export interface SavedAddress {
+  id: string;
+  label: string;
+  province: string;
+  city: string;
+  address: string;
+  postalCode: string;
+  recipientName: string;
+  recipientPhone: string;
+}
+
 export interface UserDoc {
   phone: string;
   name: string;
@@ -25,6 +37,7 @@ export interface UserDoc {
   wholesaleRequest: WholesaleRequest;
   /** موجودی کیف پول (تومان). فقط با $inc در سرور کیف پول عوض می‌شود. */
   walletBalance: number;
+  addresses: SavedAddress[];
   lastLoginAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -37,6 +50,20 @@ const WholesaleRequestSchema = new Schema<WholesaleRequest>(
     city: { type: String, default: "" },
     note: { type: String, default: "" },
     requestedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+const SavedAddressSchema = new Schema<SavedAddress>(
+  {
+    id: { type: String, required: true },
+    label: { type: String, default: "" },
+    province: { type: String, required: true },
+    city: { type: String, required: true },
+    address: { type: String, required: true },
+    postalCode: { type: String, default: "" },
+    recipientName: { type: String, required: true },
+    recipientPhone: { type: String, required: true },
   },
   { _id: false }
 );
@@ -57,6 +84,7 @@ const UserSchema = new Schema<UserDoc>(
     wholesalePercent: { type: Number, default: 0, min: 0, max: 100 },
     wholesaleRequest: { type: WholesaleRequestSchema, default: () => ({}) },
     walletBalance: { type: Number, default: 0, min: 0 },
+    addresses: { type: [SavedAddressSchema], default: [] },
     lastLoginAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

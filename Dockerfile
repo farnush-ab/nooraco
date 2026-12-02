@@ -53,7 +53,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder --chown=nextjs:nodejs /app/next.config.mjs ./next.config.mjs
 
 # Only this directory needs to be writable by the application.
-RUN mkdir -p /app/uploads/products /app/uploads/categories /app/uploads/brands /app/uploads/posts \
+RUN mkdir -p /app/uploads/products /app/uploads/categories /app/uploads/brands /app/uploads/posts /app/uploads/requests \
     && chown -R nextjs:nodejs /app/uploads
 
 USER nextjs
