@@ -1,0 +1,88 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startTestDb } from "./helpers/db";
+
+let db: Awaited<ReturnType<typeof startTestDb>>;
+let A: typeof import("../lib/admin-auth");
+let buildAdminState: typeof import("../lib/admin-state").buildAdminState;
+let User: typeof import("../models/User").User;
+
+before(async () => {
+  db = await startTestDb();
+  A = await import("../lib/admin-auth");
+  ({ buildAdminState } = await import("../lib/admin-state"));
+  ({ User } = await import("../models/User"));
+});
+after(async () => db.stop());
+
+/** خطای پرتاب‌شده را برمی‌گرداند (و اگر پرتاب نشد، تست را می‌شکند). */
+async function rejectsWith(p: Promise<unknown>): Promise<{ status: number; message: string }> {
+  try {
+    await p;
+  } catch (err) {
+    assert.ok(err instanceof A.AdminError, `expected AdminError, got ${String(err)}`);
+    return err;
+  }
+  assert.fail("expected a rejection");
+}
+
+const session = (id: unknown) => ({ user: { id: String(id) } });
+
+test("no session → 401", async () => {
+  assert.equal((await rejectsWith(A.staffFromSession(null))).status, 401);
+});
+
+test("unknown user → 401", async () => {
+  assert.equal((await rejectsWith(A.staffFromSession(session("64b000000000000000000000")))).status, 401);
+});
+
+test("customer → 403", async () => {
+  const u = await User.create({ phone: "09121000001" });
+  assert.equal((await rejectsWith(A.staffFromSession(session(u._id)))).status, 403);
+});
+
+test("owner demoted to customer mid-session is refused although the JWT still says owner", async () => {
+  const u = await User.create({ phone: "09121000002", role: "owner" });
+  const staff = await A.staffFromSession(session(u._id));
+  assert.equal(staff.role, "owner");
+  await User.updateOne({ _id: u._id }, { role: "customer" });
+  assert.equal((await rejectsWith(A.staffFromSession(session(u._id)))).status, 403);
+});
+
+test("deactivated staff → 403", async () => {
+  const u = await User.create({ phone: "09121000003", role: "orders", staffActive: false });
+  assert.equal((await rejectsWith(A.staffFromSession(session(u._id)))).status, 403);
+});
+
+test("blocked staff → 403", async () => {
+  const u = await User.create({ phone: "09121000004", role: "owner", blocked: true });
+  assert.equal((await rejectsWith(A.staffFromSession(session(u._id)))).status, 403);
+});
+
+test("requireCan: catalog cannot change settings, owner can", async () => {
+  const u = await User.create({ phone: "09121000005", role: "catalog" });
+  const staff = await A.staffFromSession(session(u._id));
+  assert.throws(() => A.requireCan(staff, "settings"), (e: unknown) => e instanceof A.AdminError && e.status === 403);
+  assert.doesNotThrow(() => A.requireCan(staff, "products"));
+  assert.throws(() => A.requireSection(staff, "orders"), (e: unknown) => e instanceof A.AdminError && e.status === 403);
+});
+
+test("admin state counts and sections follow the role", async () => {
+  const u = await User.create({ phone: "09121000006", role: "catalog" });
+  const s = await buildAdminState(await A.staffFromSession(session(u._id)));
+  assert.equal(s.counts.products, 4);
+  assert.equal(s.counts.categories, 7);
+  assert.equal(s.counts.brands, 10);
+  assert.equal(s.counts.machines, 0);
+  assert.ok(s.counts.customers >= 1);
+  assert.equal(s.me.role, "catalog");
+  assert.ok(!s.sections.includes("orders"));
+  assert.ok(s.sections.includes("products"));
+  assert.equal(s.settings.brand.name, "نوراکو");
+});
+
+test("adminErrorResponse maps AdminError to its status", async () => {
+  const res = A.adminErrorResponse(new A.AdminError("x", 403));
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: "x" });
+});
