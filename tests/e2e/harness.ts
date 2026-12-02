@@ -135,7 +135,7 @@ export async function runAll(allPages: PageCase[]) {
           await expectNoHorizontalScroll(page, label);
           /* E2E_SHOTS=<dir>: اسکرین‌شات هر صفحه برای بازبینی چشمی */
           if (process.env.E2E_SHOTS) {
-            const slug = pc.path.split("?")[0].replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
+            const slug = pc.path.replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
             await page.screenshot({ path: `${process.env.E2E_SHOTS}/${slug}-${width}.png` });
           }
           if (pc.check) await pc.check(page, width, { base, serverLog: () => log });

@@ -44,7 +44,11 @@ export function DataList<T>({
                 {c.label}
               </th>
             ))}
-            {actions ? <th scope="col" className="adm-sr-only-th">عملیات</th> : null}
+            {actions ? (
+              <th scope="col">
+                <span className="adm-sr-only">عملیات</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
