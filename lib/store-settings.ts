@@ -1,5 +1,6 @@
 import { OTP_DEFAULTS, type OtpLimits } from "@/lib/otp-config";
 import type { SiteStat } from "@/lib/catalog-types";
+import { DEFAULT_SHIPPING, type ShippingSettings } from "@/lib/sales/shipping";
 
 export interface BrandInfo {
   name: string;
@@ -31,6 +32,7 @@ export interface StoreSettings {
   otp: OtpLimits;
   features: StoreFeatures;
   content: SiteContentSettings;
+  shipping: ShippingSettings;
   blockedPhones: string[];
 }
 
@@ -55,5 +57,6 @@ export const DEFAULT_SETTINGS: StoreSettings = {
       { value: 99, suffix: "٪", label: "رضایت", en: "satisfaction" },
     ],
   },
+  shipping: DEFAULT_SHIPPING,
   blockedPhones: [],
 };
