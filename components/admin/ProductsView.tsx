@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Filter, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Filter, Plus, Search } from "lucide-react";
+import { CsvDialog } from "./CsvDialog";
 import { adminFetch } from "@/lib/admin-client";
 import type { Product } from "@/lib/catalog-types";
 import type { ProductPage } from "@/lib/admin/products";
@@ -38,6 +39,7 @@ export function ProductsView({ state, reload }: SectionViewProps) {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 300);
@@ -149,16 +151,23 @@ export function ProductsView({ state, reload }: SectionViewProps) {
           <h1>محصولات</h1>
           <p>جستجو با نام، کد قطعه یا مدل چرخ.</p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            setFormError("");
-            setDraft(emptyDraft(filters.category));
-          }}
-        >
-          <Plus aria-hidden /> افزودن محصول
-        </Button>
+        <div className="adm-head-actions">
+          <Button onClick={() => setCsvOpen(true)}>
+            <FileSpreadsheet aria-hidden /> ورود و خروج اکسل
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setFormError("");
+              setDraft(emptyDraft(filters.category));
+            }}
+          >
+            <Plus aria-hidden /> افزودن محصول
+          </Button>
+        </div>
       </div>
+
+      <CsvDialog open={csvOpen} onClose={() => setCsvOpen(false)} onImported={async () => void (await Promise.all([fetchList(), reload()]))} />
 
       <div className="adm-toolbar">
         <div className="adm-search-box grow">

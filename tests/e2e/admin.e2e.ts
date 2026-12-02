@@ -1,6 +1,8 @@
 /* صفحه‌ها و جریان‌های پنل ادمین برای تست مرورگر (با نشست owner) */
 import assert from "node:assert/strict";
 import path from "node:path";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import type { Page } from "playwright";
 import { expectNoHorizontalScroll, inViewport, sessionFor, type Check, type PageCase } from "./harness";
 
@@ -142,6 +144,28 @@ const productsCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const csvCheck: Check = async (page, width) => {
+  const label = `/admin?s=products(csv)@${width}`;
+  assert.equal(await panelTitle(page), "محصولات", label);
+  await page.getByRole("button", { name: "ورود و خروج اکسل" }).click();
+  const dialog = page.getByRole("dialog", { name: "ورود و خروج اکسل" });
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("link", { name: "دانلود قالب" }).click()]);
+  assert.match(download.suggestedFilename(), /\.csv$/, `${label}: template filename`);
+
+  const header = "sku,name,category,brand,price";
+  const dir = await mkdtemp(path.join(tmpdir(), "nooraco-csv-"));
+  const bad = path.join(dir, "bad.csv");
+  await writeFile(bad, `${header}\nCSV-A-${width},الف,needles,,1000\nCSV-B-${width},,needles,,1000\n`);
+  await dialog.locator('input[type="file"]').setInputFiles(bad);
+  await dialog.getByText("سطر ۳").waitFor({ timeout: 15_000 });
+
+  const good = path.join(dir, "good.csv");
+  await writeFile(good, `${header}\nCSV-A-${width},الف,needles,,1000\nCSV-B-${width},ب,سوزن,PIN,۲۰۰۰\n`);
+  await dialog.locator('input[type="file"]').setInputFiles(good);
+  await dialog.getByText("۲ محصول جدید").waitFor({ timeout: 15_000 });
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
@@ -149,4 +173,5 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=brands", session: owner, check: brandsCheck },
   { path: "/admin?s=machines", session: owner, check: machinesCheck },
   { path: "/admin?s=products", session: owner, check: productsCheck, ignoreConsole: [/status of 409/] },
+  { path: "/admin?s=products&t=csv", session: owner, check: csvCheck, ignoreConsole: [/status of 400/] },
 ];
