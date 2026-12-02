@@ -1,0 +1,72 @@
+import type { ComponentType } from "react";
+import {
+  BadgePercent,
+  BarChart3,
+  Box,
+  CreditCard,
+  Factory,
+  FileText,
+  FolderTree,
+  Inbox,
+  KeyRound,
+  LayoutGrid,
+  LineChart,
+  Package,
+  Settings,
+  ShieldCheck,
+  Tag,
+  Truck,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { AdminSection } from "@/lib/roles";
+import type { AdminState } from "@/lib/admin-state";
+import { DashboardView } from "./DashboardView";
+
+export interface SectionViewProps {
+  state: AdminState;
+  reload: () => Promise<void>;
+}
+
+export interface SectionDef {
+  id: AdminSection;
+  label: string;
+  icon: LucideIcon;
+  group: string;
+  /** بخشی که هنوز View ندارد در منو نمی‌آید — هیچ لینک مرده‌ای نداریم. */
+  View?: ComponentType<SectionViewProps>;
+}
+
+export const SECTIONS: SectionDef[] = [
+  { id: "dashboard", label: "داشبورد", icon: LayoutGrid, group: "کلی", View: DashboardView },
+  { id: "orders", label: "سفارش‌ها", icon: Package, group: "فروش" },
+  { id: "payments", label: "پرداخت‌ها", icon: CreditCard, group: "فروش" },
+  { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش" },
+  { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش" },
+  { id: "products", label: "محصولات", icon: Box, group: "فروشگاه" },
+  { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه" },
+  { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه" },
+  { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه" },
+  { id: "customers", label: "مشتریان", icon: Users, group: "افراد" },
+  { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
+  { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد" },
+  { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات" },
+  { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات" },
+  { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا" },
+  { id: "security", label: "ورود و OTP", icon: KeyRound, group: "امنیت" },
+  { id: "settings", label: "تنظیمات فروشگاه", icon: Settings, group: "پلتفرم" },
+  { id: "reports", label: "گزارش‌ها", icon: BarChart3, group: "پلتفرم" },
+];
+
+/** بخش‌هایی که این نقش می‌بیند و View دارند، گروه‌بندی‌شده به ترتیب SECTIONS */
+export function visibleGroups(allowed: AdminSection[]): { group: string; items: SectionDef[] }[] {
+  const out: { group: string; items: SectionDef[] }[] = [];
+  for (const s of SECTIONS) {
+    if (!s.View || !allowed.includes(s.id)) continue;
+    const last = out[out.length - 1];
+    if (last && last.group === s.group) last.items.push(s);
+    else out.push({ group: s.group, items: [s] });
+  }
+  return out;
+}
