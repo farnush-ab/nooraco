@@ -16,6 +16,7 @@ const SettingsSchema = new Schema<SettingsDoc>(
     features: { type: Schema.Types.Mixed, required: true },
     content: { type: Schema.Types.Mixed },
     shipping: { type: Schema.Types.Mixed },
+    wallet: { type: Schema.Types.Mixed },
     blockedPhones: { type: [String], default: [] },
   },
   { timestamps: true }

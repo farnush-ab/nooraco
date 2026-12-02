@@ -1,7 +1,5 @@
 import { Schema, model, models, type Model } from "mongoose";
-
-export const COUPON_KINDS = ["public", "loyalty", "personal"] as const;
-export type CouponKind = (typeof COUPON_KINDS)[number];
+import { COUPON_KINDS, type CouponKind } from "@/lib/sales/coupon";
 
 export interface CouponDoc {
   code: string;

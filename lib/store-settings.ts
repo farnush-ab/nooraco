@@ -1,6 +1,7 @@
 import { OTP_DEFAULTS, type OtpLimits } from "@/lib/otp-config";
 import type { SiteStat } from "@/lib/catalog-types";
 import { DEFAULT_SHIPPING, type ShippingSettings } from "@/lib/sales/shipping";
+import { DEFAULT_WALLET_SETTINGS, type WalletSettings } from "@/lib/sales/wallet";
 
 export interface BrandInfo {
   name: string;
@@ -33,6 +34,7 @@ export interface StoreSettings {
   features: StoreFeatures;
   content: SiteContentSettings;
   shipping: ShippingSettings;
+  wallet: WalletSettings;
   blockedPhones: string[];
 }
 
@@ -58,5 +60,6 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     ],
   },
   shipping: DEFAULT_SHIPPING,
+  wallet: DEFAULT_WALLET_SETTINGS,
   blockedPhones: [],
 };

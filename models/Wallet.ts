@@ -1,8 +1,5 @@
 import { Schema, model, models, type Model, type Types } from "mongoose";
-
-export const WALLET_TXN_TYPES = ["topup", "order", "refund", "cashback", "admin_credit", "admin_debit"] as const;
-export type WalletTxnType = (typeof WALLET_TXN_TYPES)[number];
-export type TopupStatus = "pending" | "verifying" | "paid" | "failed";
+import { WALLET_TXN_TYPES, type TopupStatus, type WalletTxnType } from "@/lib/sales/wallet";
 
 /* دفتر کیف پول — هر تغییر موجودی یک ردیف. هیچ‌وقت ویرایش یا حذف نمی‌شود. */
 export interface WalletTxnDoc {

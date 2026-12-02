@@ -1,8 +1,9 @@
 /* کد تخفیف — نوع‌ها و ابزار بدون وابستگی سرور */
 import { toEnDigits } from "@/lib/phone";
-import { COUPON_KINDS, type CouponKind } from "@/models/Coupon";
 
-export { COUPON_KINDS, type CouponKind };
+/* بدون import از models: این فایل در مرورگر هم بارگذاری می‌شود */
+export const COUPON_KINDS = ["public", "loyalty", "personal"] as const;
+export type CouponKind = (typeof COUPON_KINDS)[number];
 
 export const COUPON_KIND_LABEL: Record<CouponKind, string> = {
   public: "عمومی",
