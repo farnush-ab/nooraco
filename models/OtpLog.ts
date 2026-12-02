@@ -1,6 +1,7 @@
 import { Schema, model, models, type Model } from "mongoose";
 
-export type OtpLogResult = "ok" | "blocked" | "expired" | "fail";
+/** throttled = درخواست زودتر از فاصله‌ی مجاز ارسال دوباره (با blocked = مسدود/سقف فرق دارد) */
+export type OtpLogResult = "ok" | "blocked" | "expired" | "fail" | "throttled";
 
 export interface OtpLogDoc {
   phone: string;
@@ -13,7 +14,7 @@ const OtpLogSchema = new Schema<OtpLogDoc>(
   {
     phone: { type: String, required: true, index: true },
     attempts: { type: Number, default: 1 },
-    result: { type: String, enum: ["ok", "blocked", "expired", "fail"], required: true },
+    result: { type: String, enum: ["ok", "blocked", "expired", "fail", "throttled"], required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

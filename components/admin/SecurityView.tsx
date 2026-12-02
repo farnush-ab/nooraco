@@ -13,7 +13,7 @@ import { useAdminAction } from "./ui/useAdminAction";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 const mask = (p: string) => (p.length === 11 ? `${p.slice(0, 4)}***${p.slice(7)}` : p);
-const RESULT_LABEL: Record<OtpLogEntry["result"], string> = { ok: "موفق", fail: "ناموفق", expired: "منقضی", blocked: "مسدود" };
+const RESULT_LABEL: Record<OtpLogEntry["result"], string> = { ok: "موفق", fail: "ناموفق", expired: "منقضی", blocked: "مسدود", throttled: "درخواست زودهنگام" };
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));

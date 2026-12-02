@@ -95,7 +95,7 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
     const since = now - existing.lastSentAt.getTime();
     if (since < limits.resendMs) {
       const wait = Math.ceil((limits.resendMs - since) / 1000);
-      await logOtp(phone, "blocked", existing.sendCount);
+      await logOtp(phone, "throttled", existing.sendCount);
       return { ok: false, status: 429, error: `لطفا ${wait} ثانیه دیگر دوباره تلاش کنید`, wait };
     }
     const windowExpired = now - existing.windowStart.getTime() >= limits.windowMs;
