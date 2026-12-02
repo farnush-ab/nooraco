@@ -1,0 +1,67 @@
+import { Schema, model, models, type Model } from "mongoose";
+import type { UserRole } from "@/lib/roles";
+
+export type CustomerType = "retail" | "wholesale";
+export type WholesaleRequestStatus = "none" | "pending" | "approved" | "rejected";
+
+export interface WholesaleRequest {
+  status: WholesaleRequestStatus;
+  shopName: string;
+  city: string;
+  note: string;
+  requestedAt: Date | null;
+}
+
+export interface UserDoc {
+  phone: string;
+  name: string;
+  role: UserRole;
+  blocked: boolean;
+  staffActive: boolean;
+  /** مشتری عمده (نماینده/کارگاه) درصد تخفیف ثابت دارد */
+  customerType: CustomerType;
+  /** ۰ تا ۱۰۰ */
+  wholesalePercent: number;
+  wholesaleRequest: WholesaleRequest;
+  /** موجودی کیف پول (تومان). فقط با $inc در سرور کیف پول عوض می‌شود. */
+  walletBalance: number;
+  lastLoginAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const WholesaleRequestSchema = new Schema<WholesaleRequest>(
+  {
+    status: { type: String, enum: ["none", "pending", "approved", "rejected"], default: "none" },
+    shopName: { type: String, default: "" },
+    city: { type: String, default: "" },
+    note: { type: String, default: "" },
+    requestedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+const UserSchema = new Schema<UserDoc>(
+  {
+    phone: { type: String, required: true, unique: true, index: true },
+    name: { type: String, default: "" },
+    role: {
+      type: String,
+      enum: ["customer", "owner", "orders", "catalog", "support"],
+      default: "customer",
+      index: true,
+    },
+    blocked: { type: Boolean, default: false, index: true },
+    staffActive: { type: Boolean, default: true },
+    customerType: { type: String, enum: ["retail", "wholesale"], default: "retail", index: true },
+    wholesalePercent: { type: Number, default: 0, min: 0, max: 100 },
+    wholesaleRequest: { type: WholesaleRequestSchema, default: () => ({}) },
+    walletBalance: { type: Number, default: 0, min: 0 },
+    lastLoginAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+UserSchema.index({ "wholesaleRequest.status": 1 });
+
+export const User: Model<UserDoc> = (models.User as Model<UserDoc>) || model<UserDoc>("User", UserSchema);
