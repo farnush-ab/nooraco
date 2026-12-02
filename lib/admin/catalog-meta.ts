@@ -1,12 +1,8 @@
 /* منطق پنل برای دسته‌ها، برندها و مدل‌های چرخ. ورودی‌ها unknown اند و این‌جا sanitize می‌شوند. */
-import { randomBytes } from "node:crypto";
 import type { Model } from "mongoose";
 import { AdminError } from "@/lib/admin-error";
-import { dbConnect } from "@/lib/mongodb";
-import { ensureSeeded } from "@/lib/seed";
 import { invalidateStoreCache } from "@/lib/catalog-server";
 import { deleteRemovedMedia } from "@/lib/media-server";
-import { isMediaUrl, type MediaKind } from "@/lib/media";
 import { escapeRegex, normalizeFaText, slugify } from "@/lib/text";
 import { toEnDigits } from "@/lib/phone";
 import { MACHINE_TYPES, type Brand as BrandT, type Category as CategoryT, type CategoryIcon, type Machine as MachineT, type MachineType } from "@/lib/catalog-types";
@@ -14,52 +10,9 @@ import { Brand } from "@/models/Brand";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
 import { Product } from "@/models/Product";
+import { asInput, clean, fa, mediaField, nextSort, ready, text, uniqueId } from "./common";
 
 const ICONS: CategoryIcon[] = ["scissor", "needle", "foot", "machine", "blade", "bobbin", "gear"];
-const fa = (n: number) => n.toLocaleString("fa-IR");
-
-type Input = Record<string, unknown>;
-function asInput(v: unknown): Input {
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Input) : {};
-}
-
-async function ready() {
-  await dbConnect();
-  await ensureSeeded();
-}
-
-function text(v: unknown, max: number, label: string, required = false): string {
-  const s = normalizeFaText(typeof v === "string" ? v : v == null ? "" : String(v));
-  if (required && !s) throw new AdminError(`${label} لازم است`, 400);
-  if (s.length > max) throw new AdminError(`${label} حداکثر ${fa(max)} نویسه است`, 400);
-  return s;
-}
-
-function mediaField(v: unknown, kind: MediaKind): string {
-  if (v === undefined || v === null || v === "") return "";
-  if (!isMediaUrl(v, kind)) throw new AdminError("عکس نامعتبر است؛ دوباره آپلود کنید", 400);
-  return v;
-}
-
-/** id یکتا از روی پایه؛ در برخورد «-2»، «-3»… ؛ پایه‌ی خالی → prefix-hex */
-async function uniqueId(model: Model<{ id: string }>, base: string, prefix: string): Promise<string> {
-  const root = base || `${prefix}-${randomBytes(3).toString("hex")}`;
-  let id = root;
-  for (let i = 2; await model.exists({ id }); i++) id = `${root}-${i}`;
-  return id;
-}
-
-function clean<T>(doc: unknown): T {
-  const plain = ((doc as { toObject?: () => object }).toObject?.() ?? doc) as Record<string, unknown>;
-  const { _id, __v, createdAt, updatedAt, ...rest } = plain;
-  void _id; void __v; void createdAt; void updatedAt;
-  return rest as T;
-}
-
-async function nextSort(model: Model<{ sort: number }>, filter: object = {}): Promise<number> {
-  const last = await model.findOne(filter).sort({ sort: -1 }).select("sort").lean();
-  return (last?.sort ?? -1) + 1;
-}
 
 /** جابه‌جایی با همسایه در همان گروه (فیلتر)، بر اساس sort */
 async function swapSort(model: Model<{ id: string; sort: number }>, id: string, dir: "up" | "down", filter: object) {
