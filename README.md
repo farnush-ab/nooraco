@@ -4,8 +4,9 @@
 > (RTL / فارسی)، که در حال تبدیل‌شدن به یک **فروشگاه کامل با پنل ادمین** (`/admin`) است.
 
 **نقشه‌ی کار:** سند طراحی `docs/superpowers/specs/2026-12-02-nooraco-shop-admin-design.md` و
-برنامه‌ها در `docs/superpowers/plans/`. برنامه‌ی ۱ (پایه: دیتابیس، ورود، اسکلت پنل) انجام شده؛
-برنامه‌های ۲ (پنل کاتالوگ)، ۳ (پنل فروش) و ۴ (صفحات فروشگاه) بعدی‌اند.
+برنامه‌ها در `docs/superpowers/plans/`. برنامه‌ی ۱ (پایه: دیتابیس، ورود، اسکلت پنل) و برنامه‌ی ۲
+(پنل کاتالوگ و پلتفرم: محصولات + اکسل، دسته‌ها، برندها، مدل‌های چرخ، محتوا، تنظیمات، ورود و OTP،
+تیم) انجام شده‌اند؛ برنامه‌های ۳ (پنل فروش) و ۴ (صفحات فروشگاه) بعدی‌اند.
 
 این فایل راهنمای کامل پروژه است — برای توسعه‌دهنده یا **AI بعدی** که می‌خواهد روی آن کار کند.
 قبل از هر تغییری، بخش **«هرگز دست نزن»** را بخوان.
@@ -40,7 +41,7 @@
 | **NextAuth** | ^4.24 | ورود با یک provider به نام `phone-otp`، JWT، ۳۰ روز |
 | **IPPanel** | — | پیامک کد ورود (پترن) — `lib/ippanel.ts`، `lib/sms.ts` |
 | **node:test** + **tsx** + **mongodb-memory-server** | — | تست‌های سرور روی MongoDB واقعیِ درون‌حافظه‌ای |
-| **Playwright** | 1.63.0 | تست مرورگر در ۳۹۰ و ۱۲۸۰ پیکسل (`tests/e2e/smoke.e2e.ts`) |
+| **Playwright** | 1.63.0 | تست مرورگر در ۳۹۰ و ۱۲۸۰ پیکسل (`tests/e2e/`) |
 
 فونت‌ها از Google Fonts در `app/layout.tsx`: **Estedad** (فارسی) + **Instrument Serif**
 (serifِ تزئینی) + **Vazirmatn** (fallback فارسی از jsDelivr در `globals.css`).
@@ -54,13 +55,18 @@ app/
   (site)/           ← همه‌ی صفحات مشتری (گروه مسیر؛ در URL دیده نمی‌شود)
     page.tsx        ← لندینگ: ترتیب بخش‌ها (اینجا بخش اضافه/کم کن)
     login/          ← ورود با موبایل و کد پیامکی
-  admin/            ← پنل مدیریت (بیرون از (site)؛ گارد سمت سرور در layout.tsx)
-    admin.css       ← CSSِ .adm- (منتقل از پرودید، بازرنگ‌شده با ink)
-  api/              ← auth/otp، auth/[...nextauth]، catalog، admin/state
-components/admin/   ← AdminShell، DashboardView، sections.ts (فهرست بخش‌های پنل)
-lib/                ← mongodb، auth، otp، sms، roles، admin-auth، catalog-server، seed، …
-models/             ← User، Otp، OtpLog، Settings، Category، Brand، Machine، Product، Counter
-tests/              ← تست‌های سرور + e2e/smoke.e2e.ts
+  admin/            ← پنل مدیریت (بیرون از (site)؛ گارد سمت سرور در layout.tsx؛ بخش فعال در ?s=)
+    admin.css       ← CSSِ .adm- (منتقل از پرودید، بازرنگ‌شده با ink) + کیت رابط
+  api/              ← auth/*، catalog، media/[kind]/[file] (سرو عکس)، admin/* (همه‌ی بخش‌های پنل)
+components/admin/   ← AdminShell، sections.ts (فهرست بخش‌ها)، یک View برای هر بخش
+  ui/               ← کیت رابط پنل: Sheet، ConfirmDialog، Field، Button، Toggle، DataList،
+                      ImageInput، toast، useFocusTrap، useAdminAction
+lib/                ← mongodb، auth، otp، sms، roles، admin-auth، catalog-server، seed، text، csv، media…
+lib/admin/          ← منطق هر بخش پنل (تست‌پذیر، روی Mongo واقعی): catalog-meta، products،
+                      products-csv، content، settings، team، http (کمک‌کار routeها)، common
+models/             ← User، Otp، OtpLog، Settings، Category، Brand، Machine، Product، Post، Faq، Counter
+uploads/<kind>/     ← عکس‌های آپلودی (در گیت نیست؛ روی سرور volume)
+tests/              ← تست‌های سرور + e2e/ (harness، smoke = سایت، admin = پنل، run)
 components/
   Navbar / Hero / Ticker / Manifesto / Bento / Chapters /
   Products / Brands / Stats / Journal / Faq / Contact / Footer
@@ -87,8 +93,9 @@ npm run build                 # بیلد production
 npm start                     # اجرای نسخه‌ی build
 npx tsc --noEmit              # تایپ‌چک
 npm test                      # تست‌های سرور (MongoDB درون‌حافظه‌ای)
-npm run test:e2e              # تست مرورگر روی next dev در ۳۹۰ و ۱۲۸۰ پیکسل
+npm run test:e2e              # تست مرورگر روی next dev در ۳۹۰ و ۱۲۸۰ پیکسل (سایت + همه‌ی بخش‌های پنل)
 E2E_SHOTS=/some/dir npm run test:e2e   # همان، به‌اضافه‌ی اسکرین‌شات هر صفحه
+E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسیرشان این متن را دارد
 ```
 
 > پیش‌نیاز: Node 20+. `mongodb-memory-server` بار اول باینری `mongod` را از `fastdl.mongodb.org`
@@ -110,7 +117,14 @@ E2E_SHOTS=/some/dir npm run test:e2e   # همان، به‌اضافه‌ی اس�
   اجرا اثری ندارد.
 - `lib/catalog-server.ts` تنظیمات و کاتالوگ را با کش ۳ ثانیه‌ای می‌خواند؛ هر تغییر در پنل باید بعد
   از نوشتن `invalidateStoreCache()` را صدا بزند.
-- لندینگ هنوز داده‌ی ثابتِ داخل کامپوننت‌ها را نشان می‌دهد؛ اتصالش به دیتابیس در برنامه‌ی ۴ است.
+- کش و قفل seed روی `globalThis` هستند (`lib/global-store.ts`)، چون Next هر route را جدا bundle
+  می‌کند و هر bundle نسخه‌ی خودش از متغیرهای ماژول را دارد.
+- محصولات (ممکن است هزاران تا باشند) در state پنل نیستند؛ از `/api/admin/products` با جستجو و
+  صفحه‌بندی می‌آیند. دسته/برند/مدل چرخ/محتوا/تیم در `/api/admin/state` اند (بسته به نقش).
+- عکس‌ها در `uploads/<products|categories|brands|posts>/` و از `/api/media/<kind>/<file>` سرو می‌شوند؛
+  عکسی که از محصول/دسته/برند/مطلب برداشته یا حذف شود از دیسک هم پاک می‌شود.
+- مجله، سؤالات متداول و آمار صفحه‌ی اصلی در دیتابیس‌اند و در `/api/catalog` (کلید `content`) هستند؛
+  ولی لندینگ هنوز داده‌ی ثابتِ داخل کامپوننت‌ها را نشان می‌دهد — اتصالش در برنامه‌ی ۴ است.
 
 ## ۵) چطور چیزها را عوض کنی (How to change it)
 
@@ -126,8 +140,15 @@ E2E_SHOTS=/some/dir npm run test:e2e   # همان، به‌اضافه‌ی اس�
 - **رنگ‌ها:** مقیاس `ink` در `tailwind.config.ts` + متغیرهای `:root` در `globals.css`
   (دقیقاً پالت برند — تغییرش نده مگر برند عوض شود).
 - **ترتیب/افزودن/حذف بخش:** `app/(site)/page.tsx`.
-- **افزودن بخش به پنل:** یک View در `components/admin/` بساز و در `components/admin/sections.ts`
-  به بخشِ مربوط `View` بده (بخشِ بدون View در منو نمی‌آید). دسترسی نقش‌ها در `lib/roles.ts`.
+- **کار روزمره‌ی فروشگاه (محصول، قیمت، دسته، برند، مدل چرخ، مجله، سؤالات، آمار، تماس، تیم):** از
+  پنل `/admin`، نه از کد. ورود گروهی محصولات: محصولات ← «ورود و خروج اکسل» ← «دانلود قالب».
+- **افزودن بخش به پنل:** منطق در `lib/admin/<بخش>.ts` (ورودی `unknown`، خطا با `AdminError` فارسی،
+  بعد از هر نوشتن `invalidateStoreCache()`)، route در `app/api/admin/...` با `adminWrite`/`adminRead`
+  از `lib/admin/http.ts`، View در `components/admin/` با کیت `components/admin/ui/`، و در
+  `components/admin/sections.ts` به بخش `View` بده (بخشِ بدون View در منو نمی‌آید). دسترسی نقش‌ها در
+  `lib/roles.ts`. جریانش را به `ADMIN_PAGES` در `tests/e2e/admin.e2e.ts` اضافه کن.
+- **مالک‌ها:** مالک‌های بعدی از «تیم ادمین» اضافه می‌شوند. فروشگاه همیشه دست‌کم یک مالک فعال
+  دارد و هیچ‌کس نقش/وضعیت خودش را عوض نمی‌کند.
 - **افزودن صفحه‌ی مشتری:** زیر `app/(site)/`. هر صفحه‌ی جدید را به `PAGES` در
   `tests/e2e/smoke.e2e.ts` اضافه کن.
 - **وردمارک شیشه‌ای:** کلاس `.hero-glass` در `globals.css`.
@@ -151,7 +172,16 @@ E2E_SHOTS=/some/dir npm run test:e2e   # همان، به‌اضافه‌ی اس�
    بی‌صدا دورش می‌ریزد و همیشه پیش‌فرض برمی‌گردد.
 10. **مختصات `Math.cos/sin` در SVGهای سمت سرور گرد می‌شوند** (`toFixed(3)` در Bento و Products) —
     بدون آن، رقم آخر بین سرور و مرورگر فرق می‌کند و خطای hydration می‌دهد.
-11. **هرگز به ریپوی پرودید (`farnush-ab/prodid`) push نکن** — فقط مرجعِ خواندنی است.
+11. **نوع عکس آپلودی از بایت‌های خود فایل تشخیص داده می‌شود** (`lib/media-server.ts`)، نه از
+    `file.type` که مرورگر/مهاجم می‌فرستد؛ و عکس‌ها با `X-Content-Type-Options: nosniff` سرو می‌شوند.
+    SVG و HTML عمداً پذیرفته نمی‌شوند.
+12. **ورود CSV «همه یا هیچ» است** — اول همه‌ی سطرها سنجیده می‌شوند؛ اگر حتی یکی خطا داشت هیچ
+    محصولی نوشته نمی‌شود. این را به «سطرهای سالم را ذخیره کن» عوض نکن؛ نیمه‌کاره‌ماندن یک فایل
+    ۶۰۰۰ سطری قابل پیگیری نیست.
+13. **کش کاتالوگ و قفل seed با `globalSingleton`** روی `globalThis` اند؛ به متغیر ماژول برنگردان.
+14. **`assertOwnersRemain` در `lib/admin/team.ts`** — هر تغییری که مالک فعال را به صفر برساند رد
+    می‌شود؛ و هیچ‌کس نقش/وضعیت خودش را عوض نمی‌کند.
+15. **هرگز به ریپوی پرودید (`farnush-ab/prodid`) push نکن** — فقط مرجعِ خواندنی است.
 
 ## ۷) نکته‌ها برای AI بعدی (gotchas)
 

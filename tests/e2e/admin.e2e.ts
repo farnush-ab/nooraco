@@ -264,11 +264,26 @@ const teamCheck: Check = async (page, width) => {
   await expectToast(page, "حذف شد");
   for (let i = 0; i < 40 && (await page.getByText(name).filter({ visible: true }).count()); i++) await page.waitForTimeout(250);
   assert.equal(await page.getByText(name).filter({ visible: true }).count(), 0, `${label}: removed member gone`);
-  assert.equal(await page.getByRole("button", { name: /از تیم$/ }).filter({ visible: true }).count(), 0, `${label}: own row has no remove button`);
+  const ownRowButtons = page.locator('tr:has(.adm-badge:text("شما")) button, li.adm-card-row:has(.adm-badge:text("شما")) button');
+  assert.equal(await ownRowButtons.filter({ visible: true }).count(), 0, `${label}: own row has no actions`);
   await expectNoHorizontalScroll(page, label);
 };
 
+/** منو فقط بخش‌های ساخته‌شده‌ای را نشان می‌دهد که نقش به آن‌ها دسترسی دارد */
+const menuFor =
+  (expected: string[]): Check =>
+  async (page, width) => {
+    await panelTitle(page);
+    const items = (await page.locator(".adm-nav-btn").allTextContents()).map((t) => t.trim());
+    assert.deepEqual(items, expected, `menu@${width}`);
+  };
+
+const OWNER_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
+const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
+
 export const ADMIN_PAGES: PageCase[] = [
+  { path: "/admin?s=dashboard&menu=owner", session: owner, check: menuFor(OWNER_MENU) },
+  { path: "/admin?s=dashboard&menu=catalog", session: () => sessionFor("catalog", "09120006666"), check: menuFor(CATALOG_MENU) },
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
   { path: "/admin?s=categories", session: owner, check: categoriesCheck, ignoreConsole: [/status of 409/] },
