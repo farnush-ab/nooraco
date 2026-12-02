@@ -48,10 +48,10 @@ function Mark({ kind }: { kind: string }) {
           <circle cx="50" cy="50" r="6" />
           {Array.from({ length: 10 }).map((_, k) => {
             const a = (k * Math.PI * 2) / 10;
-            const x1 = 50 + Math.cos(a) * 22;
-            const y1 = 50 + Math.sin(a) * 22;
-            const x2 = 50 + Math.cos(a) * 32;
-            const y2 = 50 + Math.sin(a) * 32;
+            const x1 = +(50 + Math.cos(a) * 22).toFixed(3);
+            const y1 = +(50 + Math.sin(a) * 22).toFixed(3);
+            const x2 = +(50 + Math.cos(a) * 32).toFixed(3);
+            const y2 = +(50 + Math.sin(a) * 32).toFixed(3);
             return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} />;
           })}
         </g>
