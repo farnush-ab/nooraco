@@ -66,7 +66,7 @@ export async function expectTouchTarget(page: Page, selector: string, label: str
 /** کوکی نشستِ next-auth برای کاربری با این نقش (کاربر در دیتابیس ساخته می‌شود) */
 export async function sessionFor(role: "owner" | "orders" | "catalog" | "support" | "customer", phone: string): Promise<string> {
   await dbConnect();
-  const u = await User.findOneAndUpdate({ phone }, { $set: { role } }, { upsert: true, new: true });
+  const u = await User.findOneAndUpdate({ phone }, { $set: { role } }, { upsert: true, returnDocument: "after" });
   return encode({ secret: SECRET, token: { sub: String(u._id), id: String(u._id), phone, name: "مدیر آزمایشی", role } });
 }
 

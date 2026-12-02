@@ -96,10 +96,57 @@ const machinesCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const productsCheck: Check = async (page, width) => {
+  const label = `/admin?s=products@${width}`;
+  assert.equal(await panelTitle(page), "محصولات", label);
+  const sku = `DBX1-90-${width}`;
+  const dialog = page.getByRole("dialog");
+
+  await page.getByRole("button", { name: "افزودن محصول" }).click();
+  await dialog.getByLabel("نام محصول").fill("سوزن DBx1 سایز ۹۰");
+  await dialog.getByLabel("کد قطعه").fill(sku.toLowerCase());
+  await dialog.getByLabel("دسته", { exact: true }).selectOption({ label: "سوزن" });
+  await dialog.getByLabel("برند", { exact: true }).selectOption({ label: "PIN" });
+  await dialog.getByLabel("قیمت", { exact: true }).fill("۱۲۰۰۰۰");
+  await dialog.getByText("۱۲۰٬۰۰۰ تومان").waitFor();
+  await dialog.locator('input[type="file"]').setInputFiles(FIXTURE_PNG);
+  await dialog.locator(".adm-image img").first().waitFor({ timeout: 15_000 });
+  await expectNoHorizontalScroll(page, `${label} form`);
+  await dialog.getByRole("button", { name: "ذخیره و افزودن مشابه" }).click();
+  await expectToast(page, "ذخیره شد");
+  // فرم باز می‌ماند با همان دسته، و کد خالی
+  assert.equal(await dialog.getByLabel("کد قطعه").inputValue(), "", `${label}: sku cleared`);
+  assert.equal(await dialog.getByLabel("دسته", { exact: true }).inputValue(), "needles", `${label}: category kept`);
+  // کد تکراری → پیام کنار فیلد کد
+  await dialog.getByLabel("نام محصول").fill("تکراری");
+  await dialog.getByLabel("کد قطعه").fill("pin-dbx1-100");
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await dialog.locator("#p-sku-error").filter({ hasText: "کد قطعه تکراری است" }).waitFor();
+  await dialog.getByRole("button", { name: "بستن" }).click();
+
+  // جستجو → یک نتیجه → ویرایش قیمت
+  await page.getByLabel("جستجوی محصول").fill(sku);
+  await page.locator(".adm-result-count").filter({ hasText: "۱ محصول" }).waitFor();
+  await visible(page, sku).click();
+  await dialog.getByLabel("قیمت", { exact: true }).fill("130000");
+  await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await expectToast(page, "ذخیره شد");
+  await visible(page, "۱۳۰٬۰۰۰").waitFor();
+
+  // حذف
+  await visible(page, sku).click();
+  await dialog.getByRole("button", { name: "حذف محصول" }).click();
+  await page.getByRole("dialog", { name: "حذف محصول" }).getByRole("button", { name: "حذف" }).click();
+  await expectToast(page, "حذف شد");
+  await visible(page, "نتیجه‌ای پیدا نشد").waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
   { path: "/admin?s=categories", session: owner, check: categoriesCheck, ignoreConsole: [/status of 409/] },
   { path: "/admin?s=brands", session: owner, check: brandsCheck },
   { path: "/admin?s=machines", session: owner, check: machinesCheck },
+  { path: "/admin?s=products", session: owner, check: productsCheck, ignoreConsole: [/status of 409/] },
 ];

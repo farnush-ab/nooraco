@@ -35,7 +35,7 @@ export async function verifyOtpLogin(rawPhone: string, rawCode: string): Promise
   const otp = await Otp.findOneAndUpdate(
     { phone, expiresAt: { $gt: new Date() }, attempts: { $lt: limits.maxAttempts } },
     { $inc: { attempts: 1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!otp) {
     const current = await Otp.findOne({ phone }).lean();
@@ -56,7 +56,7 @@ export async function verifyOtpLogin(rawPhone: string, rawCode: string): Promise
   const user = await User.findOneAndUpdate(
     { phone },
     { $set: { lastLoginAt: new Date() }, $setOnInsert: { phone, name: "", role: "customer", blocked: false, staffActive: true } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
   if (!user || user.blocked) return null;
 

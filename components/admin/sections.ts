@@ -26,6 +26,7 @@ import { DashboardView } from "./DashboardView";
 import { CategoriesView } from "./CategoriesView";
 import { BrandsView } from "./BrandsView";
 import { MachinesView } from "./MachinesView";
+import { ProductsView } from "./ProductsView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -47,7 +48,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "payments", label: "پرداخت‌ها", icon: CreditCard, group: "فروش" },
   { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش" },
   { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش" },
-  { id: "products", label: "محصولات", icon: Box, group: "فروشگاه" },
+  { id: "products", label: "محصولات", icon: Box, group: "فروشگاه", View: ProductsView },
   { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
   { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
   { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },

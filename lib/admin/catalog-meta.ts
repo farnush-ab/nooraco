@@ -65,7 +65,7 @@ export async function updateCategory(id: string, input: unknown): Promise<Catego
   const current = await Category.findOne({ id }).lean();
   if (!current) throw new AdminError("دسته پیدا نشد", 404);
   const f = await categoryFields(input, clean<CategoryT>(current));
-  const doc = await Category.findOneAndUpdate({ id }, { $set: f }, { new: true });
+  const doc = await Category.findOneAndUpdate({ id }, { $set: f }, { returnDocument: "after" });
   await deleteRemovedMedia(current.image ? [current.image] : [], f.image ? [f.image] : []);
   invalidateStoreCache();
   return clean<CategoryT>(doc);
@@ -124,7 +124,7 @@ export async function updateBrand(id: string, input: unknown): Promise<BrandT> {
   const current = await Brand.findOne({ id }).lean();
   if (!current) throw new AdminError("برند پیدا نشد", 404);
   const f = await brandFields(input, clean<BrandT>(current));
-  const doc = await Brand.findOneAndUpdate({ id }, { $set: f }, { new: true });
+  const doc = await Brand.findOneAndUpdate({ id }, { $set: f }, { returnDocument: "after" });
   await deleteRemovedMedia(current.logo ? [current.logo] : [], f.logo ? [f.logo] : []);
   invalidateStoreCache();
   return clean<BrandT>(doc);
@@ -186,7 +186,7 @@ export async function updateMachine(id: string, input: unknown): Promise<Machine
   const current = await Machine.findOne({ id }).lean();
   if (!current) throw new AdminError("مدل چرخ پیدا نشد", 404);
   const f = await machineFields(input, clean<MachineT>(current));
-  const doc = await Machine.findOneAndUpdate({ id }, { $set: f }, { new: true });
+  const doc = await Machine.findOneAndUpdate({ id }, { $set: f }, { returnDocument: "after" });
   invalidateStoreCache();
   return clean<MachineT>(doc);
 }

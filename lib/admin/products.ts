@@ -138,7 +138,7 @@ export async function updateProduct(id: string, input: unknown): Promise<Product
   if (!current) throw new AdminError("محصول پیدا نشد", 404);
   const merged = { ...clean<ProductT>(current), ...asInput(input) };
   const f = await sanitizeProduct(merged, "update", id);
-  const doc = await Product.findOneAndUpdate({ id }, { $set: f }, { new: true });
+  const doc = await Product.findOneAndUpdate({ id }, { $set: f }, { returnDocument: "after" });
   await deleteRemovedMedia(current.images || [], f.images);
   invalidateStoreCache();
   return clean<ProductT>(doc);

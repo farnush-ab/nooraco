@@ -9,9 +9,16 @@ const FOCUSABLE =
  * تا وقتی active است: Tab/Shift+Tab داخل ref می‌چرخد، Esc → onEscape، صفحه‌ی پشت اسکرول نمی‌خورد.
  * با غیرفعال‌شدن، فوکوس به عنصری برمی‌گردد که قبل از باز شدن فوکوس داشت.
  */
+/* پشته‌ی تله‌های فعال: فقط بالاترین (آخرین بازشده) به کلیدها جواب می‌دهد،
+   تا دیالوگ تأییدِ روی یک فرم، Esc را فقط برای خودش بگیرد. */
+const stack: symbol[] = [];
+
 export function useFocusTrap(active: boolean, ref: RefObject<HTMLElement>, onEscape: () => void): void {
   useEffect(() => {
     if (!active) return;
+    const me = Symbol("trap");
+    stack.push(me);
+    const isTop = () => stack[stack.length - 1] === me;
     const root = ref.current;
     const previous = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
@@ -21,6 +28,7 @@ export function useFocusTrap(active: boolean, ref: RefObject<HTMLElement>, onEsc
     if (root && !root.contains(document.activeElement)) (items()[0] || root).focus();
 
     function onKey(e: KeyboardEvent) {
+      if (!isTop()) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onEscape();
@@ -45,6 +53,8 @@ export function useFocusTrap(active: boolean, ref: RefObject<HTMLElement>, onEsc
     }
     document.addEventListener("keydown", onKey);
     return () => {
+      const i = stack.indexOf(me);
+      if (i >= 0) stack.splice(i, 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
       previous?.focus?.();
