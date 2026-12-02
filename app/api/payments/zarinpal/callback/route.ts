@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { paymentLog } from "@/lib/payment-log";
+import { finalizeZarinpalCallback } from "@/lib/sales/payments";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/* زرین‌پال (درگاه پشتیبان) با Authority و Status=OK|NOK برمی‌گرداند */
+function redirect(req: Request, path: string) {
+  const base = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "") || new URL(req.url).origin;
+  const res = NextResponse.redirect(new URL(path, base), 303);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const authority = (url.searchParams.get("Authority") || url.searchParams.get("authority") || "").trim();
+  const status = (url.searchParams.get("Status") || url.searchParams.get("status") || "").trim();
+  if (!authority) return redirect(req, "/account?pay=failed");
+  try {
+    const { order, paid, pending } = await finalizeZarinpalCallback(authority, status);
+    const q = new URLSearchParams({ pay: paid ? "ok" : pending ? "pending" : "failed" });
+    if (order.viewToken) q.set("t", order.viewToken);
+    return redirect(req, `/account/orders/${encodeURIComponent(order.orderNo)}?${q}`);
+  } catch (err) {
+    if (typeof (err as { status?: unknown })?.status !== "number") {
+      paymentLog("error", "callback.error", { kind: "order", transid: authority.slice(0, 64), message: err instanceof Error ? err.message : "" });
+    }
+    return redirect(req, "/account?pay=failed");
+  }
+}
