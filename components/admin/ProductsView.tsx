@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Filter, Plus, Search } from "lucide-react";
 import { CsvDialog } from "./CsvDialog";
 import { adminFetch } from "@/lib/admin-client";
@@ -29,7 +29,12 @@ export function ProductsView({ state, reload }: SectionViewProps) {
   const catalog = state.catalog || { categories: [], brands: [], machines: [] };
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [filters, setFiltersRaw] = useState<Filters>(NO_FILTERS);
+  /* فیلتر تازه همیشه از صفحه‌ی ۱؛ در همان به‌روزرسانی، تا دوبار درخواست نرود */
+  const setFilters = (f: Filters) => {
+    setFiltersRaw(f);
+    setPage(1);
+  };
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ProductPage | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -42,10 +47,17 @@ export function ProductsView({ state, reload }: SectionViewProps) {
   const [csvOpen, setCsvOpen] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 300);
+    const t = setTimeout(() => {
+      const next = q.trim();
+      if (next !== debounced) {
+        setDebounced(next);
+        setPage(1);
+      }
+    }, 300);
     return () => clearTimeout(t);
-  }, [q]);
-  useEffect(() => setPage(1), [debounced, filters]);
+  }, [q, debounced]);
+  /* شماره‌ی آخرین درخواست؛ پاسخ درخواستِ قدیمی‌تر که دیر برسد نادیده گرفته می‌شود */
+  const latest = useRef(0);
 
   const fetchList = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), pageSize: "20" });
@@ -54,7 +66,16 @@ export function ProductsView({ state, reload }: SectionViewProps) {
     if (filters.brand) params.set("brand", filters.brand);
     if (filters.available) params.set("available", filters.available);
     try {
-      setData(await adminFetch<ProductPage>(`/api/admin/products?${params}`));
+      const seq = ++latest.current;
+      const result = await adminFetch<ProductPage>(`/api/admin/products?${params}`);
+      if (seq !== latest.current) return;
+      /* بعد از حذف آخرین محصولِ آخرین صفحه، به صفحه‌ی قبل برمی‌گردیم */
+      const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+      if (!result.items.length && page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setData(result);
       setLoadError("");
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "خواندن محصولات انجام نشد");

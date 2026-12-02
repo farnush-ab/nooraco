@@ -286,7 +286,34 @@ const menuFor =
 const OWNER_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
 const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
 
+/** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
+const listBehaviourCheck: Check = async (page, width) => {
+  const label = `/admin?s=products(list)@${width}`;
+  assert.equal(await panelTitle(page), "محصولات", label);
+  await page.locator(".adm-result-count").waitFor();
+
+  // پاسخ جستجوی «SLOW» را ۲ ثانیه نگه می‌داریم؛ در این فاصله جستجوی تازه‌تر انجام می‌شود
+  await page.route(/\/api\/admin\/products\?.*q=SLOW/, async (route) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
+  const search = page.getByLabel("جستجوی محصول");
+  await search.fill("SLOW");
+  await page.waitForTimeout(500);
+  await search.fill("PIN-SC");
+  await page.locator(".adm-result-count").filter({ hasText: "۱ محصول" }).waitFor();
+  await page.waitForTimeout(2500);
+  assert.equal((await page.locator(".adm-result-count").textContent())?.trim(), "۱ محصول", `${label}: stale response replaced newer results`);
+
+  if (width >= 768) {
+    await page.locator("tr.clickable").first().focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog", { name: "ویرایش محصول" }).waitFor({ timeout: 10_000 });
+  }
+};
+
 export const ADMIN_PAGES: PageCase[] = [
+  { path: "/admin?s=products&t=list", session: owner, check: listBehaviourCheck },
   { path: "/admin?s=dashboard&menu=owner", session: owner, check: menuFor(OWNER_MENU) },
   { path: "/admin?s=dashboard&menu=catalog", session: () => sessionFor("catalog", "09120006666"), check: menuFor(CATALOG_MENU) },
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
