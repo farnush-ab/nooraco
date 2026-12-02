@@ -109,6 +109,11 @@ const productsCheck: Check = async (page, width) => {
   await dialog.getByLabel("کد قطعه").fill(sku.toLowerCase());
   await dialog.getByLabel("دسته", { exact: true }).selectOption({ label: "سوزن" });
   await dialog.getByLabel("برند", { exact: true }).selectOption({ label: "PIN" });
+  // نقطه‌ی هزارگان: راهنما همان چیزی را نشان می‌دهد که سرور ذخیره می‌کند
+  await dialog.getByLabel("قیمت", { exact: true }).fill("۲۵۰.۰۰۰");
+  await dialog.getByText("۲۵۰٬۰۰۰ تومان").waitFor();
+  await dialog.getByLabel("قیمت", { exact: true }).fill("12.5");
+  await dialog.getByText("قیمت اعشار ندارد", { exact: false }).waitFor();
   await dialog.getByLabel("قیمت", { exact: true }).fill("۱۲۰۰۰۰");
   await dialog.getByText("۱۲۰٬۰۰۰ تومان").waitFor();
   await dialog.locator('input[type="file"]').setInputFiles(FIXTURE_PNG);

@@ -2,112 +2,15 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { MACHINE_TYPES, MACHINE_TYPE_LABEL, type MachineType, type Product, type ProductSpec, type ProductVariant } from "@/lib/catalog-types";
+import { MACHINE_TYPES, MACHINE_TYPE_LABEL } from "@/lib/catalog-types";
+import { fieldOfError, priceHint, type ProductDraft } from "./product-draft";
 import type { CatalogMeta } from "@/lib/catalog-server";
 import { Button } from "./ui/Button";
 import { Field } from "./ui/Field";
 import { ImageInput } from "./ui/ImageInput";
 import { Toggle } from "./ui/Toggle";
 
-/** مقدار فرم: قیمت‌ها رشته‌اند تا کاربر بتواند ارقام فارسی و جداکننده بنویسد */
-export interface ProductDraft {
-  id?: string;
-  sku: string;
-  name: string;
-  category: string;
-  brand: string;
-  price: string;
-  oldPrice: string;
-  unitLabel: string;
-  available: boolean;
-  machineTypes: MachineType[];
-  compatibleMachines: string[];
-  images: string[];
-  specs: ProductSpec[];
-  variants: (Omit<ProductVariant, "price"> & { price: string })[];
-  featured: boolean;
-  badge: string;
-  genuine: boolean;
-  warranty: string;
-  desc: string;
-  sort: string;
-}
-
-export const emptyDraft = (category = ""): ProductDraft => ({
-  sku: "",
-  name: "",
-  category,
-  brand: "",
-  price: "",
-  oldPrice: "",
-  unitLabel: "عدد",
-  available: true,
-  machineTypes: [],
-  compatibleMachines: [],
-  images: [],
-  specs: [],
-  variants: [],
-  featured: false,
-  badge: "",
-  genuine: true,
-  warranty: "",
-  desc: "",
-  sort: "",
-});
-
-export const draftFromProduct = (p: Product): ProductDraft => ({
-  id: p.id,
-  sku: p.sku,
-  name: p.name,
-  category: p.category,
-  brand: p.brand,
-  price: p.price === null ? "" : String(p.price),
-  oldPrice: p.oldPrice === null ? "" : String(p.oldPrice),
-  unitLabel: p.unitLabel,
-  available: p.available,
-  machineTypes: p.machineTypes,
-  compatibleMachines: p.compatibleMachines,
-  images: p.images,
-  specs: p.specs,
-  variants: p.variants.map((v) => ({ ...v, price: v.price === null ? "" : String(v.price) })),
-  featured: p.featured,
-  badge: p.badge,
-  genuine: p.genuine,
-  warranty: p.warranty,
-  desc: p.desc,
-  sort: String(p.sort),
-});
-
-/** «ذخیره و افزودن مشابه»: آنچه برای محصول بعدیِ هم‌خانواده می‌ماند */
-export const similarDraft = (d: ProductDraft): ProductDraft => ({
-  ...emptyDraft(d.category),
-  brand: d.brand,
-  unitLabel: d.unitLabel,
-  machineTypes: d.machineTypes,
-  compatibleMachines: d.compatibleMachines,
-  genuine: d.genuine,
-  warranty: d.warranty,
-});
-
-export const draftToBody = (d: ProductDraft) => ({ ...d, id: undefined });
-
-const toEn = (v: string) => v.replace(/[۰-۹]/g, (c) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c))).replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c)));
-function priceHint(v: string): string | undefined {
-  const n = Number(toEn(v).replace(/[٬,،\s]/g, ""));
-  if (!v.trim()) return "خالی = «قیمت روی تماس»";
-  return Number.isFinite(n) ? `${n.toLocaleString("fa-IR")} تومان` : undefined;
-}
-
-/** خطای سرور را به فیلد مربوط نسبت می‌دهد */
-export function fieldOfError(message: string): keyof ProductDraft | "" {
-  if (message.includes("کد قطعه")) return "sku";
-  if (message.includes("نام محصول")) return "name";
-  if (message.includes("دسته")) return "category";
-  if (message.includes("برند")) return "brand";
-  if (message.includes("قبل از تخفیف")) return "oldPrice";
-  if (message.includes("قیمت")) return "price";
-  return "";
-}
+export { emptyDraft, draftFromProduct, similarDraft, draftToBody, type ProductDraft } from "./product-draft";
 
 export function ProductForm({
   draft,
@@ -123,8 +26,9 @@ export function ProductForm({
   onSubmit: () => void;
 }) {
   const set = <K extends keyof ProductDraft>(k: K, v: ProductDraft[K]) => setDraft({ ...draft, [k]: v });
-  const errField = error ? fieldOfError(error) : "";
-  const err = (k: keyof ProductDraft) => (errField === k ? error : undefined);
+  const errField = error ? fieldOfError(error, draft.variants) : { field: "" as const };
+  const err = (k: keyof ProductDraft) => (errField.field === k ? error : undefined);
+  const variantPriceErr = (i: number) => (errField.field === "variantPrice" && "index" in errField && errField.index === i ? error : undefined);
   const [machineQuery, setMachineQuery] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -143,7 +47,7 @@ export function ProductForm({
         onSubmit();
       }}
     >
-      {error && !errField ? (
+      {error && !errField.field ? (
         <p className="adm-form-error" role="alert">
           {error}
         </p>
@@ -283,7 +187,7 @@ export function ProductForm({
             <Field label="کد" htmlFor={`p-vs-${i}`}>
               <input id={`p-vs-${i}`} dir="ltr" value={v.sku} onChange={(e) => set("variants", draft.variants.map((x, j) => (j === i ? { ...x, sku: e.target.value } : x)))} />
             </Field>
-            <Field label="قیمت" htmlFor={`p-vp-${i}`}>
+            <Field label="قیمت" htmlFor={`p-vp-${i}`} error={variantPriceErr(i)} hint={v.price ? priceHint(v.price) : undefined}>
               <input id={`p-vp-${i}`} inputMode="numeric" dir="ltr" value={v.price} onChange={(e) => set("variants", draft.variants.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
             </Field>
             <Toggle
