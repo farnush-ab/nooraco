@@ -32,7 +32,10 @@ export function text(v: unknown, max: number, label: string, required = false): 
 /** مبلغ تومان: null/«» → null؛ ارقام فارسی و جداکننده‌ی هزارگان قبول؛ فقط عدد صحیح ≥ ۰ */
 export function money(v: unknown, label: string): number | null {
   if (v === null || v === undefined || v === "") return null;
-  const s = toEnDigits(String(v)).replace(/[٬,،\s]/g, "");
+  let s = toEnDigits(String(v)).replace(/[٬,،\s]/g, "");
+  /* «۲۵۰.۰۰۰» در ایران یعنی ۲۵۰ هزار، نه ۲۵۰ و اعشار؛ تومان اعشار ندارد */
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  else if (/[.٫]/.test(s)) throw new AdminError(`${label} نباید اعشار داشته باشد`, 400);
   const n = Number(s);
   if (!s || !Number.isFinite(n) || !Number.isInteger(n) || n < 0) throw new AdminError(`${label} نامعتبر است`, 400);
   return n;

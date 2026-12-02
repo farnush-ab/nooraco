@@ -81,3 +81,52 @@ test("images and variants survive an import update", async () => {
   assert.equal(p?.name, "قیچی تغییرکرده");
   assert.equal(p?.variants.length, 1);
 });
+
+/* ---------- بازبینی نهایی برنامه‌ی ۲ ---------- */
+
+test("an id clash after a code rename neither half-writes nor 500s", async () => {
+  const P = await import("../lib/admin/products");
+  const old = await P.createProduct({ name: "قدیمی", sku: "CLASH-OLD", category: "needles" });
+  await P.updateProduct(old.id, { sku: "CLASH-NEW" });
+  const before = await Product.countDocuments();
+  const r = await X.importProductsCsv(`${HEADER}\nCLASH-AAA,الف,needles\nCLASH-OLD,ب,needles\nCLASH-ZZZ,ج,needles`);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.created, 3);
+  assert.equal(await Product.countDocuments(), before + 3);
+});
+
+test("a file that is not UTF-8 (Excel's Windows code page) is refused, not saved as «����»", async () => {
+  const r = await X.importProductsCsv(`${HEADER}\nENC-1,���,needles`);
+  assert.equal(r.created, 0);
+  assert.match(r.errors[0].message, /UTF-8/);
+  assert.equal(await Product.countDocuments({ sku: "ENC-1" }), 0);
+});
+
+test("exported cells that look like formulas are neutralised and come back unchanged", async () => {
+  const P = await import("../lib/admin/products");
+  await P.createProduct({ name: '=HYPERLINK("http://x","y")', sku: "FORMULA-1", category: "needles" });
+  const csv = await X.exportProductsCsv();
+  assert.ok(csv.includes(`'=HYPERLINK`), "formula cell is prefixed with an apostrophe");
+  const r = await X.importProductsCsv(csv);
+  assert.deepEqual(r.errors, []);
+  assert.equal((await Product.findOne({ sku: "FORMULA-1" }).lean())?.name, '=HYPERLINK("http://x","y")');
+});
+
+test("a category name shared by two categories is ambiguous and reported", async () => {
+  const C = await import("../lib/admin/catalog-meta");
+  await C.createCategory({ name: "لوازم جانبی", en: "acc a", parent: "needles", icon: "gear" });
+  await C.createCategory({ name: "لوازم جانبی", en: "acc b", parent: "scissors", icon: "gear" });
+  const r = await X.importProductsCsv(`${HEADER}\nAMB-1,مبهم,لوازم جانبی`);
+  assert.equal(r.created, 0);
+  assert.match(r.errors[0].message, /چند دسته|شناسه/);
+});
+
+test("6000 rows import within the limit and in reasonable time", async () => {
+  const rows = Array.from({ length: 6000 }, (_, i) => `BULK-${i},محصول ${i},needles,pin,${1000 + i}`);
+  const t0 = Date.now();
+  const r = await X.importProductsCsv(`${HEADER}\n${rows.join("\n")}`);
+  const ms = Date.now() - t0;
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.created, 6000);
+  assert.ok(ms < 20_000, `took ${ms}ms`);
+});

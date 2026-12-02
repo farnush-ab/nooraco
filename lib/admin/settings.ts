@@ -6,6 +6,7 @@ import type { BrandInfo, StoreFeatures } from "@/lib/store-settings";
 import type { OtpLimits } from "@/lib/otp-config";
 import { OtpLog, type OtpLogResult } from "@/models/OtpLog";
 import { Settings } from "@/models/Settings";
+import { User } from "@/models/User";
 import { asInput, money, ready, text } from "./common";
 
 /** فقط فیلدهای داده‌شده عوض می‌شوند؛ بقیه‌ی تنظیمات (مثل content) دست نمی‌خورند */
@@ -85,6 +86,9 @@ export async function setBlockedPhones(raw: unknown): Promise<string[]> {
     if (!p) throw new AdminError(`شماره‌ی نامعتبر: ${String(v)}`, 400);
     if (!out.includes(p)) out.push(p);
   }
+  /* مسدودکردن شماره‌ی یک مالک فعال یعنی قفل‌شدن پنل بعد از تمام‌شدن نشست؛ بازگشتش فقط با دسترسی مستقیم به دیتابیس است */
+  const owner = await User.findOne({ phone: { $in: out }, role: "owner", staffActive: { $ne: false }, blocked: { $ne: true } }).select("phone").lean();
+  if (owner) throw new AdminError(`شماره‌ی ${owner.phone} مال یک مالک فعال است و مسدود نمی‌شود؛ اگر لازم است، اول از «تیم ادمین» نقشش را عوض کنید`, 400);
   await setPath("blockedPhones", out);
   return out;
 }

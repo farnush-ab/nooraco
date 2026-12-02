@@ -93,3 +93,12 @@ test("catalog role gets no customer count; owner does", async () => {
   assert.equal((await buildAdminState(await A.staffFromSession(session(c._id)))).counts.customers, null);
   assert.equal(typeof (await buildAdminState(await A.staffFromSession(session(o._id)))).counts.customers, "number");
 });
+
+test("a Mongo duplicate-key error becomes a Persian 409, not a 500", async () => {
+  const err = Object.assign(new Error("E11000 duplicate key error"), { code: 11000, keyPattern: { sku: 1 } });
+  const res = A.adminErrorResponse(err);
+  assert.equal(res.status, 409);
+  assert.match((await res.json()).error, /تکراری/);
+  const other = A.adminErrorResponse(Object.assign(new Error("E11000"), { code: 11000, keyPattern: { id: 1 } }));
+  assert.equal(other.status, 409);
+});

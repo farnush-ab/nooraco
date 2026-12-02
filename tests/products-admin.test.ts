@@ -118,3 +118,36 @@ test("update keeps the same sku without tripping the duplicate check, and change
   const p = await P.updateProduct("pin-dbx1-90", { sku: "pin-dbx1-90", available: false });
   assert.equal(p.available, false);
 });
+
+/* ---------- بازبینی نهایی برنامه‌ی ۲ ---------- */
+
+test("an old code can be reused after a product's code was renamed (id is independent of the code)", async () => {
+  const p = await P.createProduct({ ...base, sku: "OLD-1" });
+  await P.updateProduct(p.id, { sku: "NEW-1" });
+  const again = await P.createProduct({ ...base, sku: "OLD-1" });
+  assert.equal(again.sku, "OLD-1");
+  assert.notEqual(again.id, p.id);
+});
+
+test("parallel creates of the same code give one success and one clean 409", async () => {
+  const { adminErrorResponse } = await import("../lib/admin-auth");
+  const rs = await Promise.allSettled([P.createProduct({ ...base, sku: "RACE-1" }), P.createProduct({ ...base, sku: " race-1 " })]);
+  assert.equal(rs.filter((r) => r.status === "fulfilled").length, 1);
+  const rejected = rs.find((r) => r.status === "rejected") as PromiseRejectedResult;
+  const res = adminErrorResponse(rejected.reason);
+  assert.equal(res.status, 409);
+  assert.match((await res.json()).error, /تکراری|دوباره/);
+});
+
+test("prices written with a dot as thousands separator are read as thousands, decimals refused", async () => {
+  const p = await P.createProduct({ ...base, sku: "DOT-1", price: "۲۵۰.۰۰۰", oldPrice: "1.250.000" });
+  assert.equal(p.price, 250000);
+  assert.equal(p.oldPrice, 1250000);
+  assert.equal((await fail(P.createProduct({ ...base, sku: "DOT-2", price: "12.5" }))).status, 400);
+  assert.equal((await fail(P.createProduct({ ...base, sku: "DOT-3", price: "۱۲٫۵" }))).status, 400);
+});
+
+test("spec keys may not contain ':' and values may not contain '|'", async () => {
+  assert.equal((await fail(P.createProduct({ ...base, sku: "SPEC-1", specs: [{ key: "سایز", value: "90|100" }] }))).status, 400);
+  assert.equal((await fail(P.createProduct({ ...base, sku: "SPEC-2", specs: [{ key: "a:b", value: "x" }] }))).status, 400);
+});

@@ -79,3 +79,11 @@ test("recent otp log returns full phones, newest first", async () => {
   assert.equal(log[0].phone, "09127654321");
   assert.ok(log[0].at);
 });
+
+test("an active owner's phone cannot be blocked (no self lock-out)", async () => {
+  const { User } = await import("../models/User");
+  await User.create({ phone: "09131234567", role: "owner" });
+  const e = await fail(S.setBlockedPhones(["09131234567"]));
+  assert.equal(e.status, 400);
+  assert.match(e.message || "", /مالک/);
+});

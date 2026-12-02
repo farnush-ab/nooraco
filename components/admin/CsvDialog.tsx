@@ -55,7 +55,7 @@ export function CsvDialog({ open, onClose, onImported }: { open: boolean; onClos
         <input ref={input} id={id} type="file" accept=".csv,text/csv" className="adm-sr-only" onChange={(e) => void upload(e.target.files?.[0])} />
       </div>
       <p className="adm-field-hint adm-csv-help">
-        فایل را در اکسل با «CSV UTF-8» ذخیره کنید. ستون‌ها مثل قالب‌اند؛ کد قطعه کلید است: کدِ موجود به‌روز و کدِ تازه ساخته می‌شود. چند مقدار را با «|» جدا
+        فایل را در اکسل با «CSV UTF-8» ذخیره کنید (حداکثر ۲۰٬۰۰۰ سطر). مبلغ‌ها بدون اعشار؛ «۲۵۰.۰۰۰» یعنی ۲۵۰ هزار تومان. ستون‌ها مثل قالب‌اند؛ کد قطعه کلید است: کدِ موجود به‌روز و کدِ تازه ساخته می‌شود. چند مقدار را با «|» جدا
         کنید. عکس‌ها و گونه‌ها از پنل وارد می‌شوند. اگر حتی یک سطر خطا داشته باشد، هیچ‌چیز ذخیره نمی‌شود.
       </p>
 

@@ -4,23 +4,42 @@ import { AdminError } from "@/lib/admin-error";
 import { invalidateStoreCache } from "@/lib/catalog-server";
 import { deleteRemovedMedia } from "@/lib/media-server";
 import { isMediaUrl } from "@/lib/media";
-import { escapeRegex, normalizeFaText, normalizeSku } from "@/lib/text";
+import type { Model } from "mongoose";
+import { escapeRegex, normalizeFaText, normalizeSku, slugify } from "@/lib/text";
 import { toEnDigits } from "@/lib/phone";
 import { MACHINE_TYPES, type MachineType, type Product as ProductT, type ProductSpec, type ProductVariant } from "@/lib/catalog-types";
 import { Brand } from "@/models/Brand";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
 import { Product } from "@/models/Product";
-import { asInput, clean, fa, money, nextSort, ready, text } from "./common";
+import { asInput, clean, fa, money, nextSort, ready, text, uniqueId } from "./common";
 
 export type ProductFields = Omit<ProductT, "id" | "sort"> & { sort?: number };
 
 const DUP_SKU = () => new AdminError("کد قطعه تکراری است", 409);
 
-/** آیا این کد (به‌عنوان کد محصول یا کد گونه) در محصول دیگری هست؟ */
-async function skuTaken(sku: string, selfId?: string): Promise<boolean> {
-  return !!(await Product.exists({ $or: [{ sku }, { "variants.sku": sku }], ...(selfId ? { id: { $ne: selfId } } : {}) }));
+/**
+ * پرسش‌هایی که اعتبارسنجی از دیتابیس دارد. پیش‌فرض مستقیم از Mongo می‌پرسد؛ ورود CSV نسخه‌ی
+ * درون‌حافظه‌ای می‌دهد تا هزاران سطر بدون هزاران query سنجیده شوند.
+ */
+export interface ProductLookup {
+  categoryExists(id: string): Promise<boolean> | boolean;
+  brandExists(id: string): Promise<boolean> | boolean;
+  /** اولین id مدل چرخی که وجود ندارد، یا undefined */
+  missingMachine(ids: string[]): Promise<string | undefined> | string | undefined;
+  /** id محصولی که این کد (به‌عنوان کد محصول یا کد گونه) مال اوست، یا undefined */
+  skuOwner(sku: string): Promise<string | undefined> | string | undefined;
 }
+
+export const dbLookup: ProductLookup = {
+  categoryExists: async (id) => !!(await Category.exists({ id })),
+  brandExists: async (id) => !!(await Brand.exists({ id })),
+  missingMachine: async (ids) => {
+    const found = new Set((await Machine.find({ id: { $in: ids } }).select("id").lean()).map((m) => m.id));
+    return ids.find((m) => !found.has(m));
+  },
+  skuOwner: async (sku) => (await Product.findOne({ $or: [{ sku }, { "variants.sku": sku }] }).select("id").lean())?.id,
+};
 
 function list<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
@@ -30,23 +49,32 @@ function list<T>(v: unknown): T[] {
  * ورودی خام پنل → فیلدهای معتبر محصول. در update ورودی با مقدار فعلی ادغام شده می‌آید و
  * selfId همان محصول است تا کد خودش تکراری حساب نشود.
  */
-export async function sanitizeProduct(raw: unknown, mode: "create" | "update", selfId?: string): Promise<ProductFields> {
+export async function sanitizeProduct(
+  raw: unknown,
+  mode: "create" | "update",
+  selfId?: string,
+  lookup: ProductLookup = dbLookup
+): Promise<ProductFields> {
   const input = asInput(raw);
+  const self = mode === "update" ? selfId : undefined;
+  const skuTaken = async (code: string) => {
+    const owner = await lookup.skuOwner(code);
+    return !!owner && owner !== self;
+  };
   const sku = normalizeSku(String(input.sku ?? ""));
-  if (await skuTaken(sku, mode === "update" ? selfId : undefined)) throw DUP_SKU();
+  if (await skuTaken(sku)) throw DUP_SKU();
 
   const name = text(input.name, 120, "نام محصول", true);
   const category = String(input.category || "");
-  if (!category || !(await Category.exists({ id: category }))) throw new AdminError("دسته‌بندی پیدا نشد", 400);
+  if (!category || !(await lookup.categoryExists(category))) throw new AdminError("دسته‌بندی پیدا نشد", 400);
   const brand = String(input.brand || "");
-  if (brand && !(await Brand.exists({ id: brand }))) throw new AdminError("برند پیدا نشد", 400);
+  if (brand && !(await lookup.brandExists(brand))) throw new AdminError("برند پیدا نشد", 400);
 
   const machineTypes = [...new Set(list<string>(input.machineTypes))];
   if (machineTypes.some((t) => !MACHINE_TYPES.includes(t as MachineType))) throw new AdminError("نوع چرخ نامعتبر است", 400);
   const compatibleMachines = [...new Set(list<string>(input.compatibleMachines).map(String))];
   if (compatibleMachines.length) {
-    const found = new Set((await Machine.find({ id: { $in: compatibleMachines } }).select("id").lean()).map((m) => m.id));
-    const missing = compatibleMachines.find((m) => !found.has(m));
+    const missing = await lookup.missingMachine(compatibleMachines);
     if (missing) throw new AdminError(`مدل چرخ پیدا نشد: ${missing}`, 400);
   }
 
@@ -65,7 +93,7 @@ export async function sanitizeProduct(raw: unknown, mode: "create" | "update", s
     const label = text(v.label, 60, "عنوان گونه", true);
     const vsku = v.sku ? normalizeSku(String(v.sku)) : "";
     if (vsku) {
-      if (seen.has(vsku) || (await skuTaken(vsku, mode === "update" ? selfId : undefined))) throw DUP_SKU();
+      if (seen.has(vsku) || (await skuTaken(vsku))) throw DUP_SKU();
       seen.add(vsku);
     }
     variants.push({
@@ -82,7 +110,14 @@ export async function sanitizeProduct(raw: unknown, mode: "create" | "update", s
   const specs: ProductSpec[] = rawSpecs
     .map((rs) => asInput(rs))
     .filter((s) => String(s.key ?? "").trim() || String(s.value ?? "").trim())
-    .map((s) => ({ key: text(s.key, 40, "عنوان مشخصه", true), value: text(s.value, 120, "مقدار مشخصه") }));
+    .map((s) => {
+      const key = text(s.key, 40, "عنوان مشخصه", true);
+      const value = text(s.value, 120, "مقدار مشخصه");
+      /* این دو نویسه جداکننده‌ی مشخصات در فایل اکسل‌اند؛ اجازه‌شان یعنی خراب‌شدن در خروجی/ورود */
+      if (key.includes(":")) throw new AdminError(`عنوان مشخصه نمی‌تواند «:» داشته باشد (${key})`, 400);
+      if (value.includes("|")) throw new AdminError(`مقدار مشخصه نمی‌تواند «|» داشته باشد (${key})`, 400);
+      return { key, value };
+    });
 
   const images = list<unknown>(input.images);
   if (images.length > 8) throw new AdminError("حداکثر ۸ عکس", 400);
@@ -117,8 +152,8 @@ export async function sanitizeProduct(raw: unknown, mode: "create" | "update", s
 export async function createProduct(input: unknown): Promise<ProductT> {
   await ready();
   const f = await sanitizeProduct(input, "create");
-  const id = f.sku.toLowerCase();
-  if (await Product.exists({ id })) throw DUP_SKU();
+  /* id از کد ساخته می‌شود ولی به آن بسته نیست: اگر کدی بعداً عوض شد، کد قدیمی دوباره قابل استفاده است */
+  const id = await uniqueId(Product as unknown as Model<{ id: string }>, slugify(f.sku), "p");
   const doc = await Product.create({ ...f, id, sort: f.sort ?? (await nextSort(Product as never)) });
   invalidateStoreCache();
   return clean<ProductT>(doc);

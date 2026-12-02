@@ -56,6 +56,12 @@ export function adminErrorResponse(err: unknown) {
   if (err instanceof Error && typeof status === "number" && status >= 400 && status < 600) {
     return NextResponse.json({ error: err.message }, { status });
   }
+  /* دو درخواست هم‌زمان به یک ایندکس یکتا خوردند (E11000): برخورد است، نه خطای سرور */
+  const dup = err as { code?: number; keyPattern?: Record<string, unknown> };
+  if (dup?.code === 11000) {
+    const message = dup.keyPattern && "sku" in dup.keyPattern ? "کد قطعه تکراری است" : "همین الان ثبت شد؛ صفحه را تازه کنید و دوباره تلاش کنید (تکراری)";
+    return NextResponse.json({ error: message }, { status: 409 });
+  }
   console.error(err);
   return NextResponse.json({ error: "خطای داخلی سرور" }, { status: 500 });
 }
