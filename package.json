@@ -9,7 +9,7 @@
     "lint": "next lint",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "tsx tests/e2e/smoke.e2e.ts"
+    "test:e2e": "tsx tests/e2e/run.ts"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

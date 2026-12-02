@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminFetch } from "@/lib/admin-client";
 import type { AdminState } from "@/lib/admin-state";
 import type { AdminSection } from "@/lib/roles";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { SECTIONS } from "@/components/admin/sections";
 
-export default function AdminPage() {
+function AdminApp() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
   const [state, setState] = useState<AdminState | null>(null);
   const [error, setError] = useState("");
-  const [active, setActive] = useState<AdminSection>("dashboard");
 
   const reload = useCallback(async () => {
     try {
@@ -35,11 +38,24 @@ export default function AdminPage() {
     );
   }
 
-  const def = SECTIONS.find((s) => s.id === active && s.View && state.sections.includes(s.id));
-  const View = def?.View;
+  /* بخش فعال از ?s=؛ نامعتبر یا بی‌دسترسی → داشبورد */
+  const wanted = params.get("s");
+  const def = SECTIONS.find((s) => s.id === wanted && s.View && state.sections.includes(s.id)) || SECTIONS[0];
+  const View = def.View;
+  const navigate = (id: AdminSection) => {
+    if (id !== def.id) router.push(`${pathname}?s=${id}`);
+  };
   return (
-    <AdminShell state={state} active={active} onNavigate={setActive}>
+    <AdminShell state={state} active={def.id} onNavigate={navigate}>
       {View ? <View state={state} reload={reload} /> : null}
     </AdminShell>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminApp />
+    </Suspense>
   );
 }

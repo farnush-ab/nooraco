@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { Info, LogOut, Menu, X } from "lucide-react";
 import { TEAM_ROLE_LABEL, type AdminSection } from "@/lib/roles";
 import type { AdminState } from "@/lib/admin-state";
 import { SECTIONS, visibleGroups } from "./sections";
+import { useFocusTrap } from "./ui/useFocusTrap";
+import { ToastHost } from "./ui/toast";
 
 export function AdminShell({
   state,
@@ -20,24 +22,14 @@ export function AdminShell({
 }) {
   const [navOpen, setNavOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   const name = state.me.name.trim() || "مدیر";
   const roleLabel = TEAM_ROLE_LABEL[state.me.role].split("—")[0].trim();
   const title = SECTIONS.find((s) => s.id === active)?.label || "";
 
-  useEffect(() => {
-    if (!navOpen) return;
-    closeRef.current?.focus();
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setNavOpen(false);
-        toggleRef.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [navOpen]);
+  /* منوی کشویی موبایل: فوکوس داخل منو می‌ماند، صفحه‌ی پشت اسکرول نمی‌خورد، Esc می‌بندد */
+  useFocusTrap(navOpen, sidebarRef, () => setNavOpen(false));
 
   function go(id: AdminSection) {
     onNavigate(id);
@@ -47,7 +39,7 @@ export function AdminShell({
   return (
     <div className={`adm-shell${navOpen ? " nav-open" : ""}`}>
       <div className="adm-shell-backdrop" onClick={() => setNavOpen(false)} aria-hidden />
-      <aside className="adm-sidebar" id="adm-sidebar" aria-label="منوی پنل">
+      <aside ref={sidebarRef} className="adm-sidebar" id="adm-sidebar" aria-label="منوی پنل">
         <div className="adm-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="" />
@@ -55,7 +47,7 @@ export function AdminShell({
             <b>{state.settings.brand.name}</b>
             <span>پنل مدیریت</span>
           </div>
-          <button ref={closeRef} type="button" className="adm-sidebar-close" onClick={() => setNavOpen(false)} aria-label="بستن منو">
+          <button type="button" className="adm-sidebar-close" onClick={() => setNavOpen(false)} aria-label="بستن منو">
             <X size={18} />
           </button>
         </div>
@@ -121,6 +113,7 @@ export function AdminShell({
         </header>
         <main className="adm-viewport">{children}</main>
       </div>
+      <ToastHost />
     </div>
   );
 }

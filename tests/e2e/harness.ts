@@ -1,0 +1,163 @@
+/* ---------------------------------------------------------
+   هسته‌ی مشترک تست مرورگر: سرور next dev واقعی + MongoDB درون‌حافظه‌ای،
+   هر صفحه در ۳۹۰ و ۱۲۸۰ پیکسل. قیدهای سراسری: بدون خطای کنسول/hydration،
+   بدون اسکرول افقی. صفحه‌ها در smoke.e2e.ts (سایت) و admin.e2e.ts (پنل).
+   --------------------------------------------------------- */
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+import { chromium, type Page, type BrowserContext } from "playwright";
+import { encode } from "next-auth/jwt";
+import { startTestDb } from "../helpers/db";
+import { User } from "../../models/User";
+import { dbConnect } from "../../lib/mongodb";
+
+export const WIDTHS = [390, 1280] as const;
+export const SECRET = "e2e-secret";
+
+export type Check = (page: Page, width: number, ctx: { base: string; serverLog: () => string }) => Promise<void>;
+export interface PageCase {
+  path: string;
+  /** کوکی نشست برای صفحات نیازمند ورود (برنامه‌های بعد) */
+  session?: () => Promise<string>;
+  check?: Check;
+  /** خطاهای کنسولی که این صفحه عمداً می‌سازد (مثلاً درخواستِ قطع‌شده) */
+  ignoreConsole?: RegExp[];
+}
+
+/* خطاهای شبکه‌ی بیرونی در محیط بسته (مثلاً Google Fonts) خطای صفحه نیستند */
+const IGNORED_CONSOLE = [/ERR_TUNNEL_CONNECTION_FAILED/, /ERR_NAME_NOT_RESOLVED/, /ERR_CONNECTION_REFUSED.*fonts/];
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const srv = createServer();
+    srv.listen(0, () => {
+      const port = (srv.address() as { port: number }).port;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitForServer(url: string, timeoutMs = 120_000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const r = await fetch(url);
+      if (r.status < 500) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`server did not start: ${url}`);
+}
+
+export async function expectNoHorizontalScroll(page: Page, label: string) {
+  const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  assert.ok(sw <= iw, `${label}: horizontal scroll (${sw} > ${iw})`);
+}
+
+export async function expectTouchTarget(page: Page, selector: string, label: string) {
+  const box = await page.locator(selector).first().boundingBox();
+  assert.ok(box, `${label}: ${selector} not visible`);
+  assert.ok(box.height >= 44, `${label}: ${selector} height ${box.height} < 44`);
+}
+
+/** کوکی نشستِ next-auth برای کاربری با این نقش (کاربر در دیتابیس ساخته می‌شود) */
+export async function sessionFor(role: "owner" | "orders" | "catalog" | "support" | "customer", phone: string): Promise<string> {
+  await dbConnect();
+  const u = await User.findOneAndUpdate({ phone }, { $set: { role } }, { upsert: true, new: true });
+  return encode({ secret: SECRET, token: { sub: String(u._id), id: String(u._id), phone, name: "مدیر آزمایشی", role } });
+}
+
+export async function inViewport(page: Page, selector: string): Promise<boolean> {
+  return page.locator(selector).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.right > 1 && r.left < window.innerWidth - 1;
+  });
+}
+
+/* ---------- اجرا ---------- */
+
+/** E2E_ONLY=<متن>: فقط صفحه‌هایی که path آن‌ها این متن را دارد */
+
+export async function runAll(allPages: PageCase[]) {
+  const PAGES = process.env.E2E_ONLY ? allPages.filter((p) => p.path.includes(process.env.E2E_ONLY!)) : allPages;
+  const db = await startTestDb();
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  let log = "";
+  const server: ChildProcess = spawn("npx", ["next", "dev", "-p", String(port), "-H", "127.0.0.1"], {
+    env: {
+      ...process.env,
+      MONGODB_URI: db.uri,
+      NEXTAUTH_SECRET: SECRET,
+      NEXTAUTH_URL: base,
+      IPPANEL_API_KEY: "",
+      NODE_ENV: "development",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+    /* گروه پروسه‌ی جدا تا next-server فرزندِ npx هم با آن بسته شود (وگرنه هر اجرا یک سرور جا می‌گذارد) */
+    detached: true,
+  });
+  const stopServer = () => {
+    try {
+      if (server.pid) process.kill(-server.pid, "SIGTERM");
+    } catch {
+      /* already gone */
+    }
+  };
+  process.on("exit", stopServer);
+  server.stdout?.on("data", (d) => (log += String(d)));
+  server.stderr?.on("data", (d) => (log += String(d)));
+
+  const browser = await chromium.launch();
+  const failures: string[] = [];
+  try {
+    await waitForServer(`${base}/api/catalog`);
+    for (const pc of PAGES) {
+      for (const width of WIDTHS) {
+        const label = `${pc.path}@${width}`;
+        const context: BrowserContext = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+        if (pc.session) {
+          await context.addCookies([{ name: "next-auth.session-token", value: await pc.session(), url: base }]);
+        }
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (e) => errors.push(String(e)));
+        page.on("console", (m) => {
+          if (m.type() === "error" && !IGNORED_CONSOLE.some((r) => r.test(m.text())) && !(pc.ignoreConsole || []).some((r) => r.test(m.text()))) errors.push(m.text());
+        });
+        try {
+          const res = await page.goto(base + pc.path, { waitUntil: "domcontentloaded" });
+          assert.ok(res && res.status() < 400, `${label}: HTTP ${res?.status()}`);
+          await page.waitForTimeout(1500);
+          await expectNoHorizontalScroll(page, label);
+          /* E2E_SHOTS=<dir>: اسکرین‌شات هر صفحه برای بازبینی چشمی */
+          if (process.env.E2E_SHOTS) {
+            const slug = pc.path.split("?")[0].replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home";
+            await page.screenshot({ path: `${process.env.E2E_SHOTS}/${slug}-${width}.png` });
+          }
+          if (pc.check) await pc.check(page, width, { base, serverLog: () => log });
+          assert.deepEqual(errors, [], `${label}: console errors`);
+          console.log(`ok   ${label}`);
+        } catch (err) {
+          failures.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+          console.log(`FAIL ${label}`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+    stopServer();
+    await db.stop();
+  }
+  if (failures.length) {
+    console.error("\n" + failures.join("\n"));
+    process.exit(1);
+  }
+  console.log(`\nall ${PAGES.length * WIDTHS.length} page checks passed`);
+  process.exit(0);
+}

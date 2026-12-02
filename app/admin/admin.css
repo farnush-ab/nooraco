@@ -169,3 +169,116 @@
 @media (prefers-reduced-motion: reduce) {
   .adm-sidebar, .adm-shell-backdrop { transition: none; }
 }
+
+/* =========================================================
+   کیت رابط پنل (components/admin/ui)
+   ========================================================= */
+.adm-sr-only, .adm-sr-only-th { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* دکمه‌ها — حداقل ۴۴px */
+.adm-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+  border: 1px solid transparent; transition: background 0.2s, color 0.2s, border-color 0.2s; white-space: nowrap;
+}
+.adm-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+.adm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.adm-btn-primary { background: var(--adm-ink); color: #fff; }
+.adm-btn-primary:hover:not(:disabled) { background: var(--adm-accent); }
+.adm-btn-secondary { background: var(--adm-surface); color: var(--adm-ink); border-color: var(--adm-line); }
+.adm-btn-secondary:hover:not(:disabled) { border-color: var(--adm-ink-2); }
+.adm-btn-danger { background: #8a1c1c; color: #fff; }
+.adm-btn-danger:hover:not(:disabled) { background: #6e1515; }
+.adm-btn-ghost { background: transparent; color: var(--adm-ink); }
+.adm-btn-ghost:hover:not(:disabled) { background: rgba(16, 43, 66, 0.06); }
+.adm-btn-sm { min-height: 44px; padding: 0 12px; font-size: 0.8rem; }
+
+/* فیلدها */
+.adm-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.adm-field > label { font-size: 0.78rem; font-weight: 600; color: var(--adm-ink-2); }
+.adm-input, .adm-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .adm-field select, .adm-field textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--adm-line);
+  background: #fff; color: var(--adm-ink); font-size: 16px; /* ۱۶px: iOS زوم نمی‌کند */
+}
+.adm-field textarea { min-height: 96px; resize: vertical; line-height: 1.8; }
+.adm-field input:focus, .adm-field select:focus, .adm-field textarea:focus { outline: 2px solid var(--adm-accent); outline-offset: 0; border-color: transparent; }
+.adm-field.has-error input, .adm-field.has-error select, .adm-field.has-error textarea { border-color: #8a1c1c; }
+.adm-field-error { font-size: 0.78rem; color: #8a1c1c; }
+.adm-field-hint { font-size: 0.75rem; color: var(--adm-ink-2); }
+.adm-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.adm-form-grid .span-2 { grid-column: 1 / -1; }
+
+/* سوییچ */
+.adm-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-align: right; }
+.adm-toggle-track { width: 42px; height: 24px; border-radius: 999px; background: rgba(16, 43, 66, 0.2); position: relative; flex-shrink: 0; transition: background 0.2s; }
+.adm-toggle-thumb { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.adm-toggle.on .adm-toggle-track { background: var(--adm-accent); }
+.adm-toggle.on .adm-toggle-thumb { transform: translateX(-18px); }
+.adm-toggle-label { font-size: 0.85rem; }
+.adm-toggle:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; border-radius: 8px; }
+
+/* Sheet و دیالوگ */
+.adm-sheet-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; }
+.adm-sheet-backdrop { position: absolute; inset: 0; background: rgba(5, 14, 26, 0.48); }
+.adm-sheet {
+  position: relative; width: 100%; max-width: 560px; max-height: calc(100dvh - 48px);
+  display: flex; flex-direction: column; background: var(--adm-bg); border-radius: var(--adm-radius-lg);
+  box-shadow: 0 24px 60px rgba(5, 14, 26, 0.3); overflow: hidden;
+}
+.adm-sheet.wide { max-width: 720px; }
+.adm-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--adm-line); background: var(--adm-surface); }
+.adm-sheet-head h2 { font-size: 1rem; font-weight: 700; }
+.adm-sheet-close { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: var(--adm-ink); }
+.adm-sheet-close:hover { background: rgba(16, 43, 66, 0.06); }
+.adm-sheet-close svg { width: 18px; height: 18px; }
+.adm-sheet-body { padding: 18px; overflow-y: auto; flex: 1; }
+.adm-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--adm-line); background: var(--adm-surface); flex-wrap: wrap; }
+.adm-confirm-text { line-height: 1.9; font-size: 0.9rem; }
+
+/* DataList: جدول در دسکتاپ، کارت در موبایل */
+.adm-datalist { min-width: 0; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-radius-lg); overflow: hidden; }
+.adm-table th { text-align: right; font-size: 0.72rem; font-weight: 600; color: var(--adm-ink-2); padding: 12px 16px; border-bottom: 1px solid var(--adm-line); background: rgba(16, 43, 66, 0.03); }
+.adm-table td { padding: 12px 16px; border-bottom: 1px solid var(--adm-line); vertical-align: middle; }
+.adm-table tr:last-child td { border-bottom: none; }
+.adm-table tr.clickable { cursor: pointer; }
+.adm-table tr.clickable:hover td { background: rgba(16, 43, 66, 0.03); }
+.adm-row-actions { white-space: nowrap; text-align: left; }
+.adm-cards { display: none; list-style: none; margin: 0; padding: 0; }
+.adm-card-row { background: var(--adm-surface); border: 1px solid var(--adm-line); border-radius: var(--adm-radius); margin-bottom: 10px; overflow: hidden; }
+.adm-card-main { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px 16px; text-align: right; min-height: 44px; }
+.adm-card-title { font-weight: 700; font-size: 0.92rem; }
+.adm-card-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 0.8rem; }
+.adm-card-meta .k { color: var(--adm-ink-2); }
+.adm-card-meta .v { text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.adm-card-actions { display: flex; gap: 8px; padding: 0 12px 12px; flex-wrap: wrap; }
+.adm-empty { padding: 40px 16px; text-align: center; color: var(--adm-ink-2); background: var(--adm-surface); border: 1px dashed var(--adm-line); border-radius: var(--adm-radius-lg); }
+
+/* toast */
+.adm-toasts { position: fixed; bottom: 16px; inset-inline: 16px; z-index: 80; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.adm-toast { pointer-events: auto; max-width: 480px; width: 100%; padding: 12px 16px; border-radius: 12px; font-size: 0.85rem; background: var(--adm-ink); color: #fff; box-shadow: 0 10px 30px rgba(5, 14, 26, 0.25); }
+.adm-toast.error { background: #8a1c1c; }
+
+/* ابزار بالای لیست‌ها */
+.adm-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.adm-toolbar .grow { flex: 1; min-width: 200px; }
+
+@media (max-width: 767.98px) {
+  .adm-table { display: none; }
+  .adm-cards { display: block; }
+  .adm-sheet-layer { padding: 0; place-items: stretch; }
+  .adm-sheet, .adm-sheet.wide { max-width: none; max-height: none; height: 100dvh; border-radius: 0; }
+  .adm-sheet-foot { position: sticky; bottom: 0; }
+  .adm-sheet-foot > * { flex: 1; }
+  .adm-form-grid { grid-template-columns: 1fr; }
+  .adm-toolbar .grow { min-width: 100%; }
+}
+
+/* انیمیشن بسته‌شدن منو دیده شود: visibility با تأخیر خاموش می‌شود */
+@media (max-width: 1023.98px) {
+  .adm-sidebar { transition: transform 0.25s ease, visibility 0s linear 0.25s; }
+  .adm-shell.nav-open .adm-sidebar { transition: transform 0.25s ease, visibility 0s linear 0s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adm-sidebar, .adm-sheet, .adm-toggle-thumb, .adm-toggle-track { transition: none !important; }
+}
