@@ -5,6 +5,7 @@ import { STAFF_ROLES, isStaffRole, type StaffRole } from "@/lib/roles";
 import type { StaffUser } from "@/lib/admin-auth";
 import { User, type UserDoc } from "@/models/User";
 import { asInput, ready, text } from "./common";
+import { globalSingleton } from "@/lib/global-store";
 
 export interface TeamMember {
   name: string;
@@ -68,15 +69,36 @@ export async function addMember(_actor: StaffUser, raw: unknown): Promise<TeamMe
   if (existing && isStaffRole(existing.role) && existing.staffActive !== false) {
     throw new AdminError("این شماره از قبل در تیم است", 409);
   }
+  /* مسدودی مشتری را بی‌صدا برنمی‌داریم؛ تصمیمِ جدا لازم دارد */
+  if (existing?.blocked) throw new AdminError("این شماره مسدود است؛ اول مسدودی‌اش را بردارید", 400);
+  /* نامِ مشتریِ موجود عوض نمی‌شود (روی فاکتورها و سفارش‌هایش است)؛ نام فرم فقط برای کاربر تازه */
   const doc = await User.findOneAndUpdate(
     { phone },
-    { $set: { name, role, staffActive: true, blocked: false }, $setOnInsert: { phone, lastLoginAt: EPOCH } },
+    {
+      $set: { role, staffActive: true, ...(existing?.name ? {} : { name }) },
+      $setOnInsert: { phone, lastLoginAt: EPOCH },
+    },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   ).lean();
   return toMember(doc as UserDoc);
 }
 
+/*
+ * تغییرهایی که می‌توانند مالک فعال کم کنند پشت سر هم اجرا می‌شوند (قفل درون‌پروسه‌ای)، تا دو مالک که
+ * هم‌زمان همدیگر را تعلیق می‌کنند هر دو «یک مالک دیگر هست» را نبینند. اپ یک پروسه است (یک کانتینر).
+ */
+const ownerLock = globalSingleton("owner-lock", () => ({ tail: Promise.resolve() as Promise<unknown> }));
+function withOwnerLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = ownerLock.tail.then(fn, fn);
+  ownerLock.tail = run.catch(() => undefined);
+  return run;
+}
+
 export async function updateMember(actor: StaffUser, rawPhone: string, raw: unknown): Promise<TeamMember> {
+  return withOwnerLock(() => updateMemberNow(actor, rawPhone, raw));
+}
+
+async function updateMemberNow(actor: StaffUser, rawPhone: string, raw: unknown): Promise<TeamMember> {
   await ready();
   const phone = phoneOf(rawPhone);
   const input = asInput(raw);
@@ -100,6 +122,10 @@ export async function updateMember(actor: StaffUser, rawPhone: string, raw: unkn
 
 /** حذف از تیم = بازگشت به مشتری */
 export async function removeMember(actor: StaffUser, rawPhone: string): Promise<void> {
+  return withOwnerLock(() => removeMemberNow(actor, rawPhone));
+}
+
+async function removeMemberNow(actor: StaffUser, rawPhone: string): Promise<void> {
   await ready();
   const phone = phoneOf(rawPhone);
   if (phone === actor.phone) throw new AdminError("نمی‌توانید نقش یا وضعیت خودتان را تغییر دهید", 400);

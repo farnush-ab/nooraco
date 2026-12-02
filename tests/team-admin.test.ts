@@ -104,3 +104,27 @@ test("listTeam puts owners first and invalid input is refused", async () => {
   assert.equal((await fail(T.addMember(a, { name: "x", phone: "09130000006", role: "customer" }))).status, 400);
   assert.equal((await fail(T.addMember(a, { name: "", phone: "09130000006", role: "orders" }))).status, 400);
 });
+
+test("two owners suspending each other at the same moment never leaves zero active owners", async () => {
+  for (let round = 0; round < 8; round++) {
+    await User.deleteMany({});
+    const a = await staff("09130000001");
+    const b = await staff("09130000002");
+    const rs = await Promise.allSettled([T.updateMember(a, b.phone, { active: false }), T.updateMember(b, a.phone, { active: false })]);
+    const active = await User.countDocuments({ role: "owner", staffActive: { $ne: false }, blocked: { $ne: true } });
+    assert.ok(active >= 1, `round ${round}: no active owner left`);
+    assert.equal(rs.filter((r) => r.status === "rejected").length, 1, `round ${round}: exactly one refused`);
+  }
+});
+
+test("adding an existing customer keeps their name; a blocked customer is refused", async () => {
+  const a = await staff("09130000001");
+  await User.create({ phone: "09130000007", name: "مشتری قدیمی" });
+  const m = await T.addMember(a, { name: "نام تازه", phone: "09130000007", role: "support" });
+  assert.equal(m.name, "مشتری قدیمی");
+  await User.create({ phone: "09130000008", name: "مسدود", blocked: true });
+  const e = await fail(T.addMember(a, { name: "x", phone: "09130000008", role: "support" }));
+  assert.equal(e.status, 400);
+  assert.match(e.message || "", /مسدود/);
+  assert.equal((await User.findOne({ phone: "09130000008" }))?.blocked, true);
+});
