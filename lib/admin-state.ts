@@ -1,4 +1,4 @@
-import { getCatalogMeta, getStoreSettings } from "@/lib/catalog-server";
+import { getCatalogMeta, getStoreSettings, type CatalogMeta } from "@/lib/catalog-server";
 import { ROLE_SECTIONS, canAccessSection, type AdminSection, type StaffRole } from "@/lib/roles";
 import type { StoreSettings } from "@/lib/store-settings";
 import type { StaffUser } from "@/lib/admin-auth";
@@ -8,17 +8,41 @@ import { User } from "@/models/User";
 export interface AdminState {
   me: { name: string; phone: string; role: StaffRole };
   sections: AdminSection[];
-  /** customers فقط برای نقش‌هایی که بخش مشتریان را می‌بینند؛ وگرنه null */
-  counts: { products: number; categories: number; brands: number; machines: number; customers: number | null };
+  counts: {
+    products: number;
+    categories: number;
+    brands: number;
+    machines: number;
+    /** فقط برای نقش‌هایی که بخش مشتریان را می‌بینند؛ وگرنه null */
+    customers: number | null;
+    productsByCategory: Record<string, number>;
+    productsByBrand: Record<string, number>;
+    productsByMachine: Record<string, number>;
+  };
+  /** دسته/برند/مدل چرخ — برای نقش‌هایی که یکی از بخش‌های کاتالوگ را می‌بینند */
+  catalog?: CatalogMeta;
   settings: Pick<StoreSettings, "brand" | "features">;
 }
 
+const CATALOG_SECTIONS: AdminSection[] = ["products", "categories", "brands", "machines", "content"];
+
+async function countBy(field: "category" | "brand" | "compatibleMachines"): Promise<Record<string, number>> {
+  const ref = "$" + field;
+  const pipeline: object[] = field === "compatibleMachines" ? [{ $unwind: ref }] : [];
+  pipeline.push({ $group: { _id: ref, n: { $sum: 1 } } });
+  const rows = (await Product.aggregate(pipeline as never[])) as { _id: string; n: number }[];
+  return Object.fromEntries(rows.filter((r) => r._id).map((r) => [r._id, r.n]));
+}
+
 export async function buildAdminState(user: StaffUser): Promise<AdminState> {
-  const [meta, settings, products, customers] = await Promise.all([
+  const [meta, settings, products, customers, byCategory, byBrand, byMachine] = await Promise.all([
     getCatalogMeta(),
     getStoreSettings(),
     Product.countDocuments(),
     canAccessSection(user.role, "customers") ? User.countDocuments({ role: "customer" }) : Promise.resolve(null),
+    countBy("category"),
+    countBy("brand"),
+    countBy("compatibleMachines"),
   ]);
   return {
     me: { name: user.name || "", phone: user.phone, role: user.role },
@@ -29,7 +53,11 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
       brands: meta.brands.length,
       machines: meta.machines.length,
       customers,
+      productsByCategory: byCategory,
+      productsByBrand: byBrand,
+      productsByMachine: byMachine,
     },
+    ...(CATALOG_SECTIONS.some((s) => canAccessSection(user.role, s)) ? { catalog: meta } : {}),
     settings: { brand: settings.brand, features: settings.features },
   };
 }

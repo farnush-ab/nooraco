@@ -294,3 +294,22 @@
 .adm-image-actions svg { width: 16px; height: 16px; }
 .adm-image-add { aspect-ratio: 1; min-height: 112px; border: 1px dashed var(--adm-ink-2); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 0.78rem; color: var(--adm-ink-2); }
 .adm-image-add svg { width: 22px; height: 22px; }
+
+/* دسته‌ها، برندها، مدل‌ها */
+.adm-cat-name { display: inline-flex; align-items: center; gap: 10px; }
+.adm-cat-name.child { padding-inline-start: 22px; position: relative; }
+.adm-cat-name.child::before { content: ""; position: absolute; inset-inline-start: 6px; top: 50%; width: 10px; border-top: 1px solid var(--adm-ink-2); }
+.adm-cat-icon { width: 26px; height: 26px; flex-shrink: 0; display: inline-grid; }
+.adm-icon-pick { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 8px; }
+.adm-icon-pick button { aspect-ratio: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--adm-line); background: #fff; color: var(--adm-ink-2); padding: 6px; }
+.adm-icon-pick button.on { border-color: var(--adm-accent); color: var(--adm-accent); box-shadow: 0 0 0 2px rgba(23, 71, 107, 0.2); }
+.adm-field legend { font-size: 0.78rem; font-weight: 600; color: var(--adm-ink-2); margin-bottom: 6px; }
+fieldset.adm-field { border: 0; padding: 0; margin: 0; }
+.adm-brand-cell { display: inline-flex; align-items: center; gap: 10px; }
+.adm-thumb { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--adm-line); flex-shrink: 0; }
+.adm-thumb-empty { display: grid; place-items: center; font-weight: 700; color: var(--adm-ink-2); }
+.adm-sub { display: block; font-size: 0.72rem; color: var(--adm-ink-2); font-weight: 400; }
+.adm-toggle-field { justify-content: flex-end; }
+@media (max-width: 520px) {
+  .adm-icon-pick { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
+}

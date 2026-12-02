@@ -13,8 +13,9 @@ const cats = [
   { title: "قطعات یدکی خیاطی", en: "Spare Parts", count: 612, kind: "gear", span: "col-span-1 lg:col-span-6 aspect-square lg:aspect-[2/1]" },
 ];
 
-function Illus({ kind }: { kind: string }) {
-  const s = { stroke: "#ebebee", strokeWidth: 1.4, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+/** آیکون خطی هر دسته؛ پنل ادمین هم با رنگ دیگر از همین استفاده می‌کند */
+export function Illus({ kind, color = "#ebebee" }: { kind: string; color?: string }) {
+  const s = { stroke: color, strokeWidth: 1.4, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full opacity-90">
       {kind === "scissor" && (

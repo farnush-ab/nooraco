@@ -23,6 +23,9 @@ import {
 import type { AdminSection } from "@/lib/roles";
 import type { AdminState } from "@/lib/admin-state";
 import { DashboardView } from "./DashboardView";
+import { CategoriesView } from "./CategoriesView";
+import { BrandsView } from "./BrandsView";
+import { MachinesView } from "./MachinesView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -45,9 +48,9 @@ export const SECTIONS: SectionDef[] = [
   { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش" },
   { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش" },
   { id: "products", label: "محصولات", icon: Box, group: "فروشگاه" },
-  { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه" },
-  { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه" },
-  { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه" },
+  { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
+  { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
+  { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد" },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد" },

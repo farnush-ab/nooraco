@@ -5,7 +5,9 @@ import type { SectionViewProps } from "./sections";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
-const STATS: { key: keyof SectionViewProps["state"]["counts"]; label: string; icon: LucideIcon }[] = [
+type CountKey = "products" | "categories" | "brands" | "machines" | "customers";
+
+const STATS: { key: CountKey; label: string; icon: LucideIcon }[] = [
   { key: "products", label: "محصولات", icon: Box },
   { key: "categories", label: "دسته‌ها", icon: FolderTree },
   { key: "brands", label: "برندها", icon: Tag },
