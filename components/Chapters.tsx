@@ -225,7 +225,7 @@ function ChapterCard({
       className="mx-auto w-full max-w-[1180px] container-x"
     >
       <a
-        href="#"
+        href={`/shop?type=${chapter.illus}`}
         className={`group relative flex flex-col overflow-hidden rounded-3xl ${chapter.accent} md:min-h-[220px] md:flex-row`}
       >
         {/* left copy */}

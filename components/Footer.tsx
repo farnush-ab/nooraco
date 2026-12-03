@@ -1,14 +1,50 @@
 "use client";
 import Logo from "./Logo";
 import { Instagram, MessageCircle, Send } from "lucide-react";
+import { contactView, type ContactInfo } from "@/lib/contact";
 
-const cols = [
-  { title: "مجموعه", items: ["قیچی", "سوزن", "فولدر و پایه", "ماشین‌آلات دوخت و برش", "قطعات یدکی خیاطی"] },
-  { title: "برندها", items: ["PIN", "STRONG H", "ORGAN", "GROZ-BECKERT", "JUKI"] },
-  { title: "نوراکو", items: ["درباره ما", "مجله", "همکاری", "نمایندگی‌ها", "تماس"] },
+type Link = { label: string; href: string };
+const cols: { title: string; items: Link[] }[] = [
+  {
+    title: "مجموعه",
+    items: [
+      { label: "قیچی", href: "/shop?category=scissors" },
+      { label: "سوزن", href: "/shop?category=needles" },
+      { label: "فولدر و پایه", href: "/shop?category=folders-feet" },
+      { label: "ماشین‌آلات دوخت و برش", href: "/shop?category=machines" },
+      { label: "قطعات یدکی خیاطی", href: "/shop?category=spare-parts" },
+    ],
+  },
+  {
+    title: "برندها",
+    items: [
+      { label: "PIN", href: "/shop?brand=pin" },
+      { label: "STRONG H", href: "/shop?brand=strong-h" },
+      { label: "همه‌ی برندها", href: "/#brands" },
+    ],
+  },
+  {
+    title: "نوراکو",
+    items: [
+      { label: "فروشگاه", href: "/shop" },
+      { label: "مجله", href: "/journal" },
+      { label: "درخواست قطعه", href: "/parts" },
+      { label: "حساب من", href: "/account" },
+      { label: "تماس", href: "/#contact" },
+    ],
+  },
 ];
 
-export default function Footer() {
+/** links: دسته‌ها و برندهای واقعی (از سرور)؛ بدون آن همان فهرست ثابت */
+export default function Footer({ info, links }: { info?: ContactInfo | null; links?: { categories: Link[]; brands: Link[] } } = {}) {
+  const c = contactView(info);
+  const columns = links
+    ? [
+        { title: "مجموعه", items: links.categories.slice(0, 6) },
+        { title: "برندها", items: links.brands.slice(0, 6) },
+        cols[2],
+      ]
+    : cols;
   return (
     <footer className="relative overflow-hidden bg-ink-950 pt-20 pb-8 text-ink-100">
       <div
@@ -54,14 +90,14 @@ export default function Footer() {
             </form>
           </div>
 
-          {cols.map((c) => (
-            <div key={c.title} className="lg:col-span-2">
-              <div className="kicker text-ink-100/50">{c.title}</div>
+          {columns.map((col) => (
+            <div key={col.title} className="lg:col-span-2">
+              <div className="kicker text-ink-100/50">{col.title}</div>
               <ul className="mt-5 space-y-3 text-sm">
-                {c.items.map((it) => (
-                  <li key={it}>
-                    <a href="#" className="hover-line text-ink-100/80">
-                      {it}
+                {col.items.map((it) => (
+                  <li key={it.href + it.label}>
+                    <a href={it.href} className="hover-line text-ink-100/80">
+                      {it.label}
                     </a>
                   </li>
                 ))}
@@ -72,27 +108,28 @@ export default function Footer() {
           <div className="lg:col-span-2">
             <div className="kicker text-ink-100/50">تماس</div>
             <ul className="mt-5 space-y-3 text-sm">
-              <li className="opacity-80 leading-6">
-                تهران، خ. جمهوری، پاساژ علاءالدین، ط. ۲
-              </li>
+              <li className="opacity-80 leading-6">{c.address}</li>
               <li>
-                <a href="tel:+982100000000" className="hover-line opacity-80">
-                  ۰۲۱ — ۰۰۰ ۰۰ ۰۰۰
+                <a href={c.phoneHref} className="hover-line opacity-80" dir="ltr">
+                  {c.phoneLabel}
                 </a>
               </li>
               <li>
-                <a href="mailto:hello@nooraco.ir" className="hover-line opacity-80">
-                  hello@nooraco.ir
+                <a href={`mailto:${c.email}`} className="hover-line opacity-80">
+                  {c.email}
                 </a>
               </li>
             </ul>
             <div className="mt-6 flex gap-2">
-              {[Instagram, MessageCircle].map((I, k) => (
+              {[
+                { I: Instagram, href: c.instagramHref, label: "اینستاگرام" },
+                { I: MessageCircle, href: `mailto:${c.email}`, label: "ایمیل" },
+              ].map(({ I, href, label }) => (
                 <a
-                  key={k}
-                  href="#"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-ink-100/25 transition-colors hover:bg-ink-800 hover:border-ink-800"
-                  aria-label="social"
+                  key={label}
+                  href={href}
+                  className="grid h-11 w-11 place-items-center rounded-full border border-ink-100/25 transition-colors hover:bg-ink-800 hover:border-ink-800"
+                  aria-label={label}
                 >
                   <I className="h-3.5 w-3.5" />
                 </a>
@@ -104,9 +141,9 @@ export default function Footer() {
         <div className="mt-16 flex flex-col items-center justify-between gap-3 border-t border-ink-100/12 pt-6 text-[10px] uppercase tracking-widest2 text-ink-100/55 md:flex-row">
           <div>© {new Date().getFullYear()} Nooraco Studio™ · Tehran, IR</div>
           <div className="flex gap-6">
-            <a href="#" className="hover-line">حریم خصوصی</a>
-            <a href="#" className="hover-line">شرایط</a>
-            <a href="#" className="hover-line">نقشه سایت</a>
+            <a href="/shop" className="hover-line">فروشگاه</a>
+            <a href="/journal" className="hover-line">مجله</a>
+            <a href="/parts" className="hover-line">درخواست قطعه</a>
           </div>
           <div className="serif italic normal-case text-sm text-ink-100/65">
             crafted with care

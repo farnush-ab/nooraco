@@ -44,12 +44,13 @@ const data = [
   { value: 99, suffix: "٪", label: "رضایت", en: "satisfaction" },
 ];
 
-export default function Stats() {
+export default function Stats({ items }: { items?: typeof data } = {}) {
+  const rows = items?.length ? items : data;
   return (
     <section className="relative border-y border-line bg-ink-50 py-10 sm:py-14">
       <div className="mx-auto max-w-[1200px] container-x">
         <div className="grid gap-8 sm:gap-10 md:grid-cols-4">
-          {data.map((d, i) => (
+          {rows.map((d, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 16 }}

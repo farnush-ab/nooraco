@@ -1,7 +1,11 @@
 "use client";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { Heart, Plus, Star } from "lucide-react";
-import { useRef } from "react";
+import { Check, Heart, Plus, Star } from "lucide-react";
+import { useRef, useState } from "react";
+import { Cart } from "@/lib/cart";
+import { Illus } from "./Bento";
+
+const MARK_KINDS = ["needle", "scissor", "bobbin", "gear"];
 
 const products = [
   { name: "سوزن DBx1 · بسته ۱۰۰ عددی", brand: "PIN", price: "۲۸۰٬۰۰۰", old: "۳۲۰٬۰۰۰", rating: 4.9, tag: "بست‌سلر", kind: "needle" },
@@ -101,7 +105,90 @@ function TiltCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function Products() {
+export interface FeaturedProduct {
+  id: string;
+  name: string;
+  brand: string;
+  price: number | null;
+  oldPrice: number | null;
+  tag: string;
+  kind: string;
+  image: string;
+  available: boolean;
+  hasVariants: boolean;
+  sku: string;
+  unitLabel: string;
+}
+
+interface CardItem {
+  key: string;
+  href: string;
+  name: string;
+  brand: string;
+  price: string;
+  old: string | null;
+  rating?: number;
+  tag: string;
+  kind: string;
+  image?: string;
+  /** افزودن مستقیم؛ نبودش یعنی دکمه به صفحه‌ی محصول می‌برد (گونه‌دار، روی تماس، ناموجود) */
+  add?: () => void;
+}
+
+const fa = (n: number) => n.toLocaleString("fa-IR");
+
+function toCard(p: FeaturedProduct): CardItem {
+  const direct = p.available && !p.hasVariants && p.price !== null;
+  return {
+    key: p.id,
+    href: `/product/${p.id}`,
+    name: p.name,
+    brand: p.brand,
+    price: p.price === null ? "روی تماس" : fa(p.price),
+    old: p.oldPrice && p.price !== null && p.oldPrice > p.price ? fa(p.oldPrice) : null,
+    tag: p.available ? p.tag : "ناموجود",
+    kind: p.kind,
+    image: p.image,
+    add: direct ? () => Cart.add({ productId: p.id, variantId: "", name: p.name, sku: p.sku, image: p.image, unitLabel: p.unitLabel, price: p.price }) : undefined,
+  };
+}
+
+function AddButton({ item }: { item: CardItem }) {
+  const [done, setDone] = useState(false);
+  const cls =
+    "mt-auto flex w-full items-center justify-center gap-2 rounded-full border border-ink-900/20 py-2.5 text-[11px] uppercase tracking-widest2 transition-colors hover:bg-ink-900 hover:text-ink-100";
+  if (!item.add) {
+    return (
+      <span className={cls}>
+        <Plus className="h-3 w-3" />
+        مشاهده
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`افزودن ${item.name} به سبد`}
+      onClick={(e) => {
+        /* کارت لینک است؛ دکمه فقط به سبد می‌افزاید */
+        e.preventDefault();
+        e.stopPropagation();
+        item.add?.();
+        setDone(true);
+        setTimeout(() => setDone(false), 1500);
+      }}
+      className={`${cls} min-h-11`}
+    >
+      {done ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+      {done ? "افزوده شد" : "افزودن"}
+    </button>
+  );
+}
+
+export default function Products({ items }: { items?: FeaturedProduct[] } = {}) {
+  const cards: CardItem[] = items?.length
+    ? items.map(toCard)
+    : products.map((p) => ({ key: p.name, href: "/shop", name: p.name, brand: p.brand, price: p.price, old: p.old, rating: p.rating, tag: p.tag, kind: p.kind }));
   return (
     <section className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
@@ -116,15 +203,15 @@ export default function Products() {
               منتخبِ <span className="italic-serif italic text-ink-800">امسال</span>
             </h2>
           </div>
-          <a href="#" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
+          <a href="/shop" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
             همه محصولات →
           </a>
         </div>
 
         <div className="mt-10 grid grid-cols-2 items-stretch gap-4 lg:grid-cols-4">
-          {products.map((p, i) => (
+          {cards.map((p, i) => (
             <motion.div
-              key={p.name}
+              key={p.key}
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-80px" }}
@@ -133,7 +220,7 @@ export default function Products() {
             >
               <TiltCard>
                 <a
-                  href="#"
+                  href={p.href}
                   className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ink-50"
                 >
                   {/* top */}
@@ -142,12 +229,12 @@ export default function Products() {
                       <span className="kicker">{p.brand}</span>
                       <span className="serif italic text-xs text-ink-800">— {p.tag}</span>
                     </div>
-                    <button
-                      aria-label="like"
-                      className="grid h-8 w-8 place-items-center rounded-full border border-line bg-ink-50/70 backdrop-blur transition-colors hover:bg-ink-900 hover:text-ink-100"
+                    <span
+                      aria-hidden
+                      className="grid h-8 w-8 place-items-center rounded-full border border-line bg-ink-50/70 backdrop-blur transition-colors group-hover:bg-ink-900 group-hover:text-ink-100"
                     >
                       <Heart className="h-3.5 w-3.5" />
-                    </button>
+                    </span>
                   </div>
 
                   {/* illus */}
@@ -158,7 +245,14 @@ export default function Products() {
                       style={{ transform: "translateZ(50px)" }}
                       className="h-3/4 w-3/4"
                     >
-                      <Mark kind={p.kind} />
+                      {p.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.image} alt="" className="h-full w-full object-contain" />
+                      ) : MARK_KINDS.includes(p.kind) ? (
+                        <Mark kind={p.kind} />
+                      ) : (
+                        <Illus kind={p.kind} color="#102b42" />
+                      )}
                     </motion.div>
                     <div
                       aria-hidden
@@ -178,18 +272,19 @@ export default function Products() {
                         )}
                         <div className="serif text-lg text-ink-900">
                           {p.price}{" "}
-                          <span className="text-[10px] text-ink-900/50">تومان</span>
+                          {p.price !== "روی تماس" ? <span className="text-[10px] text-ink-900/50">تومان</span> : null}
                         </div>
                       </div>
-                      <span className="flex items-center gap-1 text-[11px] text-ink-900/70">
-                        <Star className="h-3 w-3 fill-ink-800 text-ink-800" />
-                        {p.rating.toLocaleString("fa-IR")}
-                      </span>
+                      {p.rating ? (
+                        <span className="flex items-center gap-1 text-[11px] text-ink-900/70">
+                          <Star className="h-3 w-3 fill-ink-800 text-ink-800" />
+                          {p.rating.toLocaleString("fa-IR")}
+                        </span>
+                      ) : null}
                     </div>
-                    <button className="mt-auto flex w-full items-center justify-center gap-2 rounded-full border border-ink-900/20 py-2.5 text-[11px] uppercase tracking-widest2 transition-colors hover:bg-ink-900 hover:text-ink-100">
-                      <Plus className="h-3 w-3" />
-                      افزودن
-                    </button>
+                    <div className="mt-3 flex flex-1 flex-col">
+                      <AddButton item={p} />
+                    </div>
                   </div>
                 </a>
               </TiltCard>

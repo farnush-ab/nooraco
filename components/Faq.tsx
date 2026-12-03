@@ -10,7 +10,8 @@ const faqs = [
   { q: "اگر قطعه مورد نظر موجود نباشد؟", a: "از فرم «درخواست قطعه» استفاده کنید. کارشناسان ما در کمتر از ۲۴ ساعت پاسخگو خواهند بود." },
 ];
 
-export default function Faq() {
+export default function Faq({ items }: { items?: { q: string; a: string }[] } = {}) {
+  const list = items?.length ? items : faqs;
   const [open, setOpen] = useState<number | null>(0);
   return (
     <section className="relative py-12 sm:py-20">
@@ -31,7 +32,7 @@ export default function Faq() {
 
           <div className="lg:col-span-8">
             <div className="border-t border-line">
-              {faqs.map((f, i) => {
+              {list.map((f, i) => {
                 const isOpen = open === i;
                 return (
                   <motion.div

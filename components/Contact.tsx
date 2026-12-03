@@ -2,8 +2,10 @@
 import { motion } from "framer-motion";
 import { ArrowUpLeft, Instagram, MessageCircle, Phone } from "lucide-react";
 import Magnetic from "./ui/Magnetic";
+import { contactView, type ContactInfo } from "@/lib/contact";
 
-export default function Contact() {
+export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
+  const c = contactView(info);
   return (
     <section id="contact" className="relative overflow-hidden py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
@@ -46,15 +48,15 @@ export default function Contact() {
             <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
               <Magnetic strength={0.3}>
                 <a
-                  href="tel:+982100000000"
+                  href={c.phoneHref}
                   className="sheen group inline-flex items-center gap-3 rounded-full bg-ink-50 px-6 py-4 text-ink-900 transition-colors hover:bg-ink-300"
                 >
                   <Phone className="h-4 w-4" />
-                  <span className="serif text-lg">۰۲۱ — ۰۰۰ ۰۰ ۰۰۰</span>
+                  <span className="serif text-lg" dir="ltr">{c.phoneLabel}</span>
                 </a>
               </Magnetic>
               <a
-                href="#"
+                href="/parts"
                 className="hover-line text-[11px] uppercase tracking-widest2 text-ink-100/80"
               >
                 ارسال درخواست قطعه →
@@ -65,20 +67,22 @@ export default function Contact() {
           {/* channels row */}
           <div className="relative mt-14 grid gap-3 border-t border-ink-100/20 pt-8 sm:grid-cols-3">
             {[
-              { Icon: Phone, k: "تلفن", v: "۰۲۱ — ۰۰۰ ۰۰ ۰۰۰" },
-              { Icon: MessageCircle, k: "ایمیل", v: "hello@nooraco.ir" },
-              { Icon: Instagram, k: "اینستاگرام", v: "@nooraco.ir" },
-            ].map((c, i) => (
+              { Icon: Phone, k: "تلفن", v: c.phoneLabel, href: c.phoneHref },
+              { Icon: MessageCircle, k: "ایمیل", v: c.email, href: `mailto:${c.email}` },
+              { Icon: Instagram, k: "اینستاگرام", v: c.instagram, href: c.instagramHref },
+            ].map((ch, i) => (
               <a
                 key={i}
-                href="#"
+                href={ch.href}
                 className="group flex items-center justify-between gap-4 rounded-2xl border border-ink-100/15 px-5 py-4 transition-colors hover:bg-ink-50/5"
               >
                 <div className="flex items-center gap-3">
-                  <c.Icon className="h-4 w-4 text-ink-500" />
+                  <ch.Icon className="h-4 w-4 text-ink-500" />
                   <div>
-                    <div className="kicker text-ink-100/55">{c.k}</div>
-                    <div className="serif mt-0.5 text-base">{c.v}</div>
+                    <div className="kicker text-ink-100/55">{ch.k}</div>
+                    <div className="serif mt-0.5 text-base" dir={i === 0 ? "ltr" : undefined}>
+                      {ch.v}
+                    </div>
                   </div>
                 </div>
                 <ArrowUpLeft className="h-4 w-4 opacity-40 transition-all group-hover:-rotate-45 group-hover:opacity-100" />

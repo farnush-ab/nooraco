@@ -189,8 +189,30 @@ const partsCheck: Check = async (page, width) => {
 
 const customer = (n: string) => () => sessionFor("customer", n);
 
+/** لندینگ داده را از دیتابیس می‌گیرد: کارت‌ها به محصول واقعی و دسته‌ها به فروشگاه لینک دارند */
+const homeDataCheck: Check = async (page, width) => {
+  const label = `/(data)@${width}`;
+  assert.ok(await page.locator('a[href^="/product/"]').count(), `${label}: featured cards link to products`);
+  assert.ok(await page.locator('a[href^="/shop?category="]').count(), `${label}: bento links to the shop`);
+  assert.equal(await page.locator('a[href="#"]').count(), 0, `${label}: no dead links`);
+  const add = page.getByRole("button", { name: /^افزودن .* به سبد$/ }).first();
+  await add.scrollIntoViewIfNeeded();
+  await add.click();
+  await page.getByRole("link", { name: /سبد خرید، ۱ کالا/ }).first().waitFor();
+};
+
+const journalCheck: Check = async (page, width) => {
+  await page.getByRole("heading", { name: "مجله‌ی نوراکو" }).waitFor();
+  await page.locator('a[href^="/journal/"]').first().click();
+  await page.waitForURL(/\/journal\/.+/);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await expectNoHorizontalScroll(page, `/journal@${width}`);
+};
+
 export const PAGES: PageCase[] = [
   { path: "/" },
+  { path: "/?data=1", check: homeDataCheck },
+  { path: "/journal", check: journalCheck },
   { path: "/shop", check: shopCheck },
   { path: "/product/pin-dbx1-100", check: productCheck },
   { path: "/cart", check: cartCheck },

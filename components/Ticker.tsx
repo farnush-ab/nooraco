@@ -14,7 +14,8 @@ const items = [
   "TYPICAL",
 ];
 
-export default function Ticker() {
+export default function Ticker({ names }: { names?: string[] } = {}) {
+  const list = names && names.length >= 3 ? names : items;
   return (
     <section className="relative overflow-hidden border-y border-line bg-ink-900 py-3 text-ink-100">
       {/* top */}
@@ -24,7 +25,7 @@ export default function Ticker() {
           animate={{ x: ["0%", "-50%"] }}
           transition={{ duration: 55, repeat: Infinity, ease: "linear" }}
         >
-          {[...items, ...items].map((b, i) => (
+          {[...list, ...list].map((b, i) => (
             <div
               key={i}
               className="flex items-center gap-6 text-sm uppercase tracking-[0.35em]"

@@ -21,7 +21,19 @@ const brands = [
   },
 ];
 
-export default function Brands() {
+export interface BrandItem {
+  id: string;
+  name: string;
+  tagline: string;
+  en: string;
+  desc: string;
+}
+
+/** برندهای اختصاصی از دیتابیس؛ رنگ کارت‌ها به ترتیب همان دو کارت */
+export default function Brands({ items }: { items?: BrandItem[] } = {}) {
+  const list = items?.length
+    ? items.map((b, i) => ({ ...b, href: `/shop?brand=${b.id}`, palette: brands[i % brands.length].palette, accent: brands[i % brands.length].accent }))
+    : brands.map((b) => ({ ...b, href: "/shop" }));
   return (
     <section id="brands" className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
@@ -37,10 +49,10 @@ export default function Brands() {
         </h2>
 
         <div className="mt-10 grid gap-4 lg:grid-cols-2 lg:gap-5">
-          {brands.map((b, i) => (
+          {list.map((b, i) => (
             <motion.a
               key={b.name}
-              href="#"
+              href={b.href}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-80px" }}

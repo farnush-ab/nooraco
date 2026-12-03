@@ -85,7 +85,20 @@ export function Illus({ kind, color = "#ebebee" }: { kind: string; color?: strin
   );
 }
 
-export default function Bento() {
+export interface BentoCategory {
+  id: string;
+  title: string;
+  en: string;
+  kind: string;
+  count: number;
+}
+
+/** داده از دیتابیس؛ بدون آن همان محتوای ثابت. چیدمان (span) به ترتیب همان هفت خانه می‌ماند. */
+export default function Bento({ categories, total }: { categories?: BentoCategory[]; total?: number } = {}) {
+  const items = categories?.length
+    ? categories.slice(0, cats.length).map((c, i) => ({ title: c.title, en: c.en, count: c.count, kind: c.kind, span: cats[i].span, href: `/shop?category=${c.id}` }))
+    : cats.map((c) => ({ ...c, href: "/shop" }));
+  const totalLabel = total ? `همه ${total.toLocaleString("fa-IR")} دسته` : "همه ۲۴ دسته";
   return (
     <section id="bento" className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
@@ -101,16 +114,16 @@ export default function Bento() {
             </h2>
           </div>
           <a
-            href="#"
+            href="/shop"
             className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900"
           >
-            همه ۲۴ دسته →
+            {totalLabel} →
           </a>
         </div>
 
         {/* bento grid */}
         <div className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-12 lg:gap-3.5">
-          {cats.map((c, i) => (
+          {items.map((c, i) => (
             <motion.div
               key={c.title}
               initial={{ opacity: 0, y: 24 }}
@@ -121,7 +134,7 @@ export default function Bento() {
             >
               <TiltSpot max={7} className="h-full w-full">
                 <a
-                  href="#"
+                  href={c.href}
                   className="group relative flex h-full w-full overflow-hidden rounded-2xl bg-ink-900 text-ink-100 sm:rounded-3xl"
                 >
                   {/* corner meta */}
@@ -131,7 +144,7 @@ export default function Bento() {
                   >
                     <span className="kicker text-ink-100/60">0{i + 1}</span>
                     <span className="kicker text-ink-100/60">
-                      {c.count.toLocaleString("fa-IR")}
+                      {c.count ? c.count.toLocaleString("fa-IR") : ""}
                     </span>
                   </div>
                   {/* illustration */}

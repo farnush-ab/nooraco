@@ -12,24 +12,30 @@ import Faq from "@/components/Faq";
 import Contact from "@/components/Contact";
 import Footer from "@/components/Footer";
 import ScrollProgress from "@/components/ui/ScrollProgress";
+import { landingData } from "@/lib/landing-data";
+import { footerLinks } from "@/lib/footer-links";
 
-export default function Home() {
+/* داده‌ی بخش‌ها هر بار از دیتابیس (تغییرات پنل فوراً دیده شود) */
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const [d, links] = await Promise.all([landingData(), footerLinks()]);
   return (
     <main className="relative">
       <ScrollProgress />
       <Navbar />
       <Hero />
-      <Ticker />
+      <Ticker names={d?.tickerNames} />
       <Manifesto />
-      <Bento />
+      <Bento categories={d?.categories} total={d?.categoryTotal} />
       <Chapters />
-      <Products />
-      <Brands />
-      <Stats />
-      <Journal />
-      <Faq />
-      <Contact />
-      <Footer />
+      <Products items={d?.featured} />
+      <Brands items={d?.brands} />
+      <Stats items={d?.stats} />
+      <Journal items={d?.posts} />
+      <Faq items={d?.faqs} />
+      <Contact info={d?.contact} />
+      <Footer info={d?.contact} links={links || undefined} />
       {/* global film grain */}
       <div aria-hidden className="grain-overlay" />
     </main>

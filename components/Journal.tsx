@@ -25,7 +25,20 @@ const posts = [
   },
 ];
 
-export default function Journal() {
+export interface JournalPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  date: string;
+  catLabel: string;
+  read: string;
+  cover: string;
+}
+
+export default function Journal({ items }: { items?: JournalPost[] } = {}) {
+  const list = items?.length
+    ? items.map((p) => ({ ...p, cat: p.catLabel, href: `/journal/${p.id}` }))
+    : posts.map((p) => ({ ...p, href: "/journal", cover: "" }));
   return (
     <section id="journal" className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
@@ -40,16 +53,16 @@ export default function Journal() {
               مجله‌ی <span className="italic-serif italic text-ink-800">نوراکو</span>
             </h2>
           </div>
-          <a href="#" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
+          <a href="/journal" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
             آرشیو کامل →
           </a>
         </div>
 
         <div className="mt-12 grid gap-6 sm:gap-8 lg:grid-cols-3">
-          {posts.map((p, i) => (
+          {list.map((p, i) => (
             <motion.a
               key={p.title}
-              href="#"
+              href={p.href}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
@@ -58,15 +71,19 @@ export default function Journal() {
             >
               {/* cover */}
               <div className="relative aspect-[5/3] w-full overflow-hidden">
+                {p.cover ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ) : null}
                 <svg
                   viewBox="0 0 500 300"
                   preserveAspectRatio="xMidYMid slice"
-                  className="h-full w-full"
+                  className={`h-full w-full ${p.cover ? "hidden" : ""}`}
                 >
                   <defs>
                     <linearGradient id={`jbg-${i}`} x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stopColor={["#102b42", "#17476b", "#3a6a8a"][i]} />
-                      <stop offset="1" stopColor={["#0a1d31", "#102b42", "#102b42"][i]} />
+                      <stop offset="0" stopColor={["#102b42", "#17476b", "#3a6a8a"][i % 3]} />
+                      <stop offset="1" stopColor={["#0a1d31", "#102b42", "#102b42"][i % 3]} />
                     </linearGradient>
                   </defs>
                   <rect width="500" height="300" fill={`url(#jbg-${i})`} />
