@@ -10,10 +10,13 @@ export default function Logo({
   className = "",
   light = false,
   large = false,
+  href = "/",
 }: {
   className?: string;
   light?: boolean;
   large?: boolean;
+  /** صفحه‌ی اصلی: "#top" (اسکرول نرم به بالا)؛ بقیه‌ی صفحه‌ها "/" */
+  href?: string;
 }) {
   const size = large ? "h-14 w-14" : "h-10 w-10";
   // On dark backgrounds (light=true) the navy disc can blend in, so lift it
@@ -23,7 +26,7 @@ export default function Logo({
     : "";
   return (
     <a
-      href="#top"
+      href={href}
       className={`inline-flex items-center ${className}`}
       aria-label="نوراکو · Nooraco"
     >

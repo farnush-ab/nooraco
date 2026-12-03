@@ -80,8 +80,47 @@ const loginNetworkCheck: Check = async (page, width, { serverLog }) => {
   await page.getByRole("alert").filter({ hasText: "ارتباط با سرور برقرار نشد" }).waitFor({ timeout: 10_000 });
 };
 
+/** متن قابل‌دیدن */
+const shown = (page: import("playwright").Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
+
+const shopCheck: Check = async (page, width) => {
+  const label = `/shop@${width}`;
+  await page.getByRole("heading", { name: "فروشگاه قطعات" }).waitFor();
+  await page.getByLabel("جستجو", { exact: true }).fill("DBX1");
+  await page.getByRole("button", { name: "جستجو", exact: true }).click();
+  await page.waitForURL(/q=DBX1/);
+  await shown(page, /کالا برای «DBX1»/).waitFor();
+  /* فیلتر: موبایل در «فیلترها»؛ دسکتاپ کنار */
+  if (width < 1024) await page.getByText("فیلترها").first().click();
+  await page.locator("select[name=brand]").filter({ visible: true }).selectOption("pin");
+  await page.getByRole("button", { name: "اعمال فیلتر" }).filter({ visible: true }).click();
+  await page.waitForURL(/brand=pin/);
+  await page.goto(page.url().replace(/\?.*$/, "?category=needles"));
+  const add = page.getByRole("button", { name: /^افزودن .* به سبد$/ }).first();
+  if (await add.count()) {
+    await add.click();
+    await shown(page, "افزوده شد").waitFor();
+    await page.getByRole("link", { name: /سبد خرید، ۱ کالا/ }).first().waitFor();
+  }
+  await expectNoHorizontalScroll(page, label);
+};
+
+const productCheck: Check = async (page, width) => {
+  const label = `/product@${width}`;
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await shown(page, /کد قطعه/).waitFor();
+  const sizes = page.locator("fieldset button[aria-pressed]");
+  if (await sizes.count()) await sizes.first().click();
+  await page.getByRole("button", { name: "افزودن به سبد" }).click();
+  await shown(page, "به سبد افزوده شد").waitFor();
+  await shown(page, /در سبد شماست/).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const PAGES: PageCase[] = [
   { path: "/" },
+  { path: "/shop", check: shopCheck },
+  { path: "/product/pin-dbx1-100", check: productCheck },
   { path: "/login?callbackUrl=%2F", check: loginCheck },
   { path: "/login?callbackUrl=%2Faccount", check: loginNetworkCheck, ignoreConsole: [/net::ERR_FAILED/] },
   { path: "/admin", session: () => sessionFor("owner", "09120004444"), check: adminCheck },

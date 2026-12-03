@@ -1,18 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpLeft, Menu, X } from "lucide-react";
+import { ArrowUpLeft, Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import Logo from "./Logo";
+import { cartCount, useCart } from "@/lib/cart";
 
+const fa = (n: number) => n.toLocaleString("fa-IR");
+
+/* لینک‌ها مطلق‌اند تا از صفحه‌های داخلی هم به بخش‌های لندینگ برسند */
 const links = [
-  { label: "مجموعه", href: "#bento" },
-  { label: "چرخ‌ها", href: "#chapters" },
-  { label: "برندها", href: "#brands" },
-  { label: "مجله", href: "#journal" },
-  { label: "درباره", href: "#manifesto" },
+  { label: "فروشگاه", href: "/shop" },
+  { label: "مجموعه", href: "/#bento" },
+  { label: "چرخ‌ها", href: "/#chapters" },
+  { label: "برندها", href: "/#brands" },
+  { label: "مجله", href: "/#journal" },
+  { label: "درخواست قطعه", href: "/parts" },
 ];
 
-export default function Navbar() {
+/** solid: صفحه‌های داخلی (پس‌زمینه از اول، بدون هیرو زیرش) */
+export default function Navbar({ solid = false }: { solid?: boolean }) {
+  const count = cartCount(useCart());
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -28,13 +35,13 @@ export default function Navbar() {
       <header
         id="top"
         className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
-          scrolled
+          scrolled || solid
             ? "bg-ink-100/80 backdrop-blur-xl border-b border-line"
             : "bg-transparent"
         }`}
       >
         <nav className="mx-auto flex max-w-[1240px] items-center justify-between container-x py-4">
-          <Logo />
+          <Logo href={solid ? "/" : "#top"} />
 
           <ul className="hidden items-center gap-8 lg:flex">
             {links.map((l) => (
@@ -46,9 +53,21 @@ export default function Navbar() {
             ))}
           </ul>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <a href="/shop?focus=search" className="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label="جستجوی قطعه">
+              <Search className="h-4 w-4" />
+            </a>
+            <a href="/account" className="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label="حساب کاربری">
+              <User className="h-4 w-4" />
+            </a>
+            <a href="/cart" className="relative grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label={count ? `سبد خرید، ${fa(count)} کالا` : "سبد خرید"}>
+              <ShoppingBag className="h-4 w-4" />
+              {count ? (
+                <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-ink-900 px-1 text-[10px] text-ink-100">{fa(count)}</span>
+              ) : null}
+            </a>
             <a
-              href="#contact"
+              href="/#contact"
               className="hidden md:inline-flex items-center gap-2 rounded-full border border-ink-900/25 bg-ink-50/60 px-4 py-2 text-[11px] uppercase tracking-widest2 text-ink-900 backdrop-blur transition-colors hover:bg-ink-900 hover:text-ink-100"
             >
               تماس
@@ -56,8 +75,8 @@ export default function Navbar() {
             </a>
             <button
               onClick={() => setOpen(true)}
-              className="grid h-10 w-10 place-items-center rounded-full border border-ink-900/20 bg-ink-50/40 text-ink-900 backdrop-blur lg:hidden"
-              aria-label="menu"
+              className="grid h-11 w-11 place-items-center rounded-full border border-ink-900/20 bg-ink-50/40 text-ink-900 backdrop-blur lg:hidden"
+              aria-label="منو"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -83,7 +102,7 @@ export default function Navbar() {
               <button
                 onClick={() => setOpen(false)}
                 className="grid h-11 w-11 place-items-center rounded-full border border-ink-100/25 text-ink-100"
-                aria-label="close"
+                aria-label="بستن منو"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -120,8 +139,16 @@ export default function Navbar() {
               transition={{ delay: 0.45, duration: 0.5 }}
               className="relative px-6 pb-10 container-x"
             >
+              <div className="mb-3 grid grid-cols-2 gap-3">
+                <a href="/cart" className="flex items-center justify-center gap-2 rounded-full border border-ink-100/25 px-5 py-4 text-sm">
+                  <ShoppingBag className="h-4 w-4" /> سبد{count ? ` (${fa(count)})` : ""}
+                </a>
+                <a href="/account" className="flex items-center justify-center gap-2 rounded-full border border-ink-100/25 px-5 py-4 text-sm">
+                  <User className="h-4 w-4" /> حساب
+                </a>
+              </div>
               <a
-                href="#contact"
+                href="/#contact"
                 onClick={() => setOpen(false)}
                 className="flex items-center justify-center gap-2 rounded-full bg-ink-100 px-5 py-4 text-sm text-ink-900"
               >

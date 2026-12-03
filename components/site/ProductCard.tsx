@@ -1,0 +1,34 @@
+import type { Product } from "@/lib/catalog-types";
+import AddToCart from "./AddToCart";
+import PriceTag from "./PriceTag";
+import ProductThumb from "./ProductThumb";
+
+/** کارت محصول فروشگاه — همان ظاهر کارت‌های «منتخب امسال» لندینگ */
+export default function ProductCard({ p, brandName, icon, wholesalePercent }: { p: Product; brandName: string; icon: string; wholesalePercent: number }) {
+  const shownPrice = p.price ?? p.variants.find((v) => v.price !== null)?.price ?? null;
+  return (
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ink-50">
+      <a href={`/product/${p.id}`} className="flex flex-1 flex-col" aria-label={p.name}>
+        <div className="flex items-start justify-between p-4">
+          <span className="kicker">{brandName || "—"}</span>
+          {p.badge ? <span className="serif italic text-xs text-ink-800">— {p.badge}</span> : null}
+        </div>
+        <div className="relative aspect-square px-6">
+          <ProductThumb src={p.images[0]} alt="" icon={icon} className={p.available ? "" : "opacity-40 grayscale"} />
+        </div>
+        <div className="flex flex-1 flex-col border-t border-line p-4">
+          <h3 className="min-h-[3rem] text-sm leading-6 text-ink-900">{p.name}</h3>
+          <p className="mt-1 text-[11px] text-ink-900/50" dir="ltr" style={{ textAlign: "right" }}>
+            {p.sku}
+          </p>
+          <div className="mt-3">
+            {p.available ? <PriceTag price={shownPrice} oldPrice={p.oldPrice} wholesalePercent={wholesalePercent} /> : <span className="text-sm text-ink-900/50">ناموجود</span>}
+          </div>
+        </div>
+      </a>
+      <div className="p-4 pt-0">
+        <AddToCart compact product={{ id: p.id, sku: p.sku, name: p.name, image: p.images[0] || "", unitLabel: p.unitLabel, price: p.price, available: p.available, variants: p.variants }} />
+      </div>
+    </article>
+  );
+}
