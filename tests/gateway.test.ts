@@ -110,6 +110,29 @@ test("in production: sandbox needs a second flag, and the base URL override is i
   }
 });
 
+test("ZarinPal sandbox needs a second flag in production, and its base URL override only works outside production", () => {
+  const prev = env.NODE_ENV;
+  const warn = console.warn;
+  console.warn = () => {};
+  env.ZARINPAL_MERCHANT_ID = "00000000-0000-0000-0000-000000000000";
+  env.ZARINPAL_SANDBOX = "1";
+  env.ZARINPAL_BASE_URL = "http://127.0.0.1:1";
+  try {
+    assert.equal(zp.isZarinpalSandbox(), true);
+    assert.equal(zp.getZarinpalConfig().verifyUrl, "http://127.0.0.1:1/pg/v4/payment/verify.json");
+    env.NODE_ENV = "production";
+    assert.equal(zp.isZarinpalSandbox(), false);
+    assert.equal(zp.getZarinpalConfig().verifyUrl, "https://payment.zarinpal.com/pg/v4/payment/verify.json");
+    env.ZARINPAL_SANDBOX_ALLOW_PRODUCTION = "1";
+    assert.equal(zp.isZarinpalSandbox(), true);
+    assert.equal(zp.getZarinpalConfig().verifyUrl, "https://sandbox.zarinpal.com/pg/v4/payment/verify.json");
+  } finally {
+    env.NODE_ENV = prev;
+    console.warn = warn;
+    for (const k of ["ZARINPAL_MERCHANT_ID", "ZARINPAL_SANDBOX", "ZARINPAL_BASE_URL", "ZARINPAL_SANDBOX_ALLOW_PRODUCTION"]) delete env[k];
+  }
+});
+
 test("callback params are cleaned", () => {
   assert.deepEqual(
     aqp.parseAqpCallback({ transid: "abc<script>", invoice_id: "N100001", status: "1", tracking_number: "12 34", cardnumber: "603799******1234" }),

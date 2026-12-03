@@ -211,3 +211,13 @@ test("customer cancel of a wallet-paid pending order refunds the wallet", async 
   await O.cancelOrderByCustomer(o.orderNo, u);
   assert.equal(await balance(u.id), 330_000);
 });
+
+test("partial wallet never leaves an online remainder below the gateway minimum", async () => {
+  const u = await makeCustomer();
+  await W.creditWallet({ userId: u.id, amount: 329_500, type: "admin_credit", sms: false });
+  const o = await O.createOrder(input({ useWallet: true }) as never, u);
+  assert.equal(o.paymentMethod, "online");
+  assert.equal(o.due, 1_000);
+  assert.equal(o.walletUsed, 329_000);
+  assert.equal(await balance(u.id), 500);
+});

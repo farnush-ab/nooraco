@@ -136,7 +136,8 @@ describe("callback and server-side verify", () => {
     assert.equal(r.status, 303);
     assert.equal(r.location.pathname, `/account/orders/${order.orderNo}`);
     assert.equal(r.location.searchParams.get("pay"), "ok");
-    assert.equal(r.location.searchParams.get("t"), order.viewToken);
+    /* توکن لینک پیامک هیچ‌وقت در ریدایرکت بازگشت نیست؛ مشتری با نشست خودش سفارش را می‌بیند */
+    assert.equal(r.location.searchParams.get("t"), null);
     const d = await orderDoc(order.orderNo);
     assert.equal(d.paymentStatus, "paid");
     assert.equal(d.payRef, `TRK${transid}`);
@@ -194,6 +195,25 @@ describe("callback and server-side verify", () => {
       assert.equal(r.location.pathname, "/account");
       assert.equal(r.location.searchParams.get("pay"), "failed");
     }
+  });
+
+  test("anonymous callback with only an order number changes nothing and reveals nothing", async () => {
+    const { order } = await newOnlineOrder();
+    const paid = await newOnlineOrder();
+    gw.pay(paid.transid);
+    await hitCallback(gw.callbackUrl(paid.transid, "1"));
+    for (const o of [order, paid.order]) {
+      for (const q of [`?invoice_id=${o.orderNo}`, `?invoice_id=${o.orderNo}&status=1`, `?invoice_id=${o.orderNo}&status=0`]) {
+        const r = await hitCallback(`${APP}/api/payments/aqayepardakht/callback${q}`);
+        assert.equal(r.location.pathname, "/account");
+        assert.equal(r.location.searchParams.get("pay"), "failed");
+        assert.ok(!r.location.href.includes(o.viewToken!));
+      }
+    }
+    const d = await orderDoc(order.orderNo);
+    assert.equal(d.paymentStatus, "unpaid");
+    assert.equal(d.payAttempts[0].status, "pending");
+    await assert.rejects(P.finalizeAqayepardakhtOrder({ transid: "", invoiceId: order.orderNo, status: "0" }), (e: { status?: number }) => e.status === 404);
   });
 
   test("invoice_id that does not match the transaction is refused and nothing changes", async () => {
@@ -319,6 +339,73 @@ describe("retries, old transactions and double payment", () => {
     const r = await P.startOnlinePaymentForOrder(order.orderNo, user, APP);
     assert.equal(gw.calls.find((c) => c.path === "/api/v2/create" && c.body.invoice_id === order.orderNo)?.body.amount, AMOUNT - 30_000);
     assert.ok(r.paymentUrl);
+  });
+});
+
+describe("ZarinPal (fallback gateway)", () => {
+  /* درگاه ساختگی زرین‌پال: verify همیشه موفق، مگر خاموش باشد */
+  async function fakeZarinpal() {
+    const http = await import("node:http");
+    const calls: string[] = [];
+    const server = http.createServer((req, res) => {
+      calls.push(req.url || "");
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: { code: 100, ref_id: 778899, card_pan: "6037**1234" }, errors: [] }));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    return { calls, url: `http://127.0.0.1:${port}`, close: () => new Promise<void>((r) => server.close(() => r())) };
+  }
+  async function zarinpalOrder(sandbox: boolean) {
+    const user = await makeCustomer();
+    const order = await O.createOrder({ lines: [{ productId: "t-belt", qty: 2 }], address: ADDRESS, shippingMethod: "post", pay: "online" }, user);
+    const authority = `A${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+    await OrderModel.updateOne(
+      { orderNo: order.orderNo },
+      {
+        $set: { gateway: "zarinpal", gatewayTransId: authority },
+        $push: { payAttempts: { transid: authority, amount: AMOUNT, sandbox, status: "pending", trackingNumber: "", error: "", createdAt: new Date() } },
+      }
+    );
+    return { order, authority };
+  }
+  const zEnv = ["ZARINPAL_MERCHANT_ID", "ZARINPAL_SANDBOX", "ZARINPAL_BASE_URL"];
+  const clearZ = () => zEnv.forEach((k) => delete env[k]);
+
+  test("paid with the stored amount; a sandbox attempt is refused once sandbox is off", async () => {
+    const fake = await fakeZarinpal();
+    try {
+      env.ZARINPAL_MERCHANT_ID = "00000000-0000-0000-0000-000000000000";
+      env.ZARINPAL_BASE_URL = fake.url;
+      const real = await zarinpalOrder(false);
+      const ok = await P.finalizeZarinpalCallback(real.authority, "OK");
+      assert.equal(ok.paid, true);
+      assert.equal((await orderDoc(real.order.orderNo)).payRef, "778899");
+      const before = fake.calls.length;
+      const sand = await zarinpalOrder(true);
+      const r = await P.finalizeZarinpalCallback(sand.authority, "OK");
+      assert.equal(r.paid, false);
+      assert.equal(fake.calls.length, before, "never sent to the gateway");
+      assert.notEqual((await orderDoc(sand.order.orderNo)).paymentStatus, "paid");
+    } finally {
+      clearZ();
+      await fake.close();
+    }
+  });
+
+  test("a network error at verify keeps the order pending, not failed", async () => {
+    env.ZARINPAL_MERCHANT_ID = "00000000-0000-0000-0000-000000000000";
+    env.ZARINPAL_BASE_URL = "http://127.0.0.1:9"; // هیچ‌کس گوش نمی‌دهد
+    try {
+      const { order, authority } = await zarinpalOrder(false);
+      const r = await P.finalizeZarinpalCallback(authority, "OK");
+      assert.deepEqual([r.paid, r.pending], [false, true]);
+      const d = await orderDoc(order.orderNo);
+      assert.equal(d.paymentStatus, "unpaid");
+      assert.equal(d.payAttempts[0].status, "pending");
+    } finally {
+      clearZ();
+    }
   });
 });
 

@@ -21,7 +21,6 @@ export async function GET(req: Request) {
   try {
     const { order, paid, pending } = await finalizeZarinpalCallback(authority, status);
     const q = new URLSearchParams({ pay: paid ? "ok" : pending ? "pending" : "failed" });
-    if (order.viewToken) q.set("t", order.viewToken);
     return redirect(req, `/account/orders/${encodeURIComponent(order.orderNo)}?${q}`);
   } catch (err) {
     if (typeof (err as { status?: unknown })?.status !== "number") {

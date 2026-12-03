@@ -62,11 +62,14 @@ test("only the allowed transitions; history records who did it", async () => {
   assert.equal((await fail(L.advanceOrder(o.orderNo, "cancelled", staff)))?.status, 400);
   const c = await L.advanceOrder(o.orderNo, "confirmed", staff);
   assert.equal(c.status, "confirmed");
+  /* نام/شماره‌ی کارمند به مشتری نشان داده نمی‌شود؛ در دیتابیس می‌ماند */
   assert.deepEqual(c.statusHistory.map((h) => [h.status, h.by]), [
     ["pending", "customer"],
-    ["confirmed", "مدیر سفارش"],
+    ["confirmed", "shop"],
   ]);
-  await L.advanceOrder(o.orderNo, "packing", { phone: "09121111111", name: "" });
+  assert.equal((await Order.findOne({ orderNo: o.orderNo }).lean())!.statusHistory.at(-1)?.by, "مدیر سفارش");
+  const packed = await L.advanceOrder(o.orderNo, "packing", { phone: "09121111111", name: "" });
+  assert.ok(!JSON.stringify(packed).includes("09121111111"));
   const last = (await Order.findOne({ orderNo: o.orderNo }).lean())!.statusHistory.at(-1);
   assert.equal(last?.by, "09121111111");
   assert.equal((await fail(L.advanceOrder("N999999", "confirmed", staff)))?.status, 404);

@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
      transid, tracking_number, status ("1" موفق), invoice_id, cardnumber
    invoice_id که با W شروع شود شارژ کیف پول است، بقیه شماره سفارش (N…).
    هیچ‌کدام قابل اعتماد نیستند؛ «پرداخت شد» را فقط verify سمت سرور ثابت می‌کند.
-   مقصد ریدایرکت فقط از شماره‌ی سفارشِ خود دیتابیس ساخته می‌شود، نه از پارامترهای درگاه. */
+   مقصد ریدایرکت فقط از شماره‌ی سفارشِ خود دیتابیس ساخته می‌شود، نه از پارامترهای درگاه، و هیچ‌وقت
+   viewToken ندارد: مشتری (که برای سفارش وارد شده) سفارش را با نشست خودش می‌بیند. */
 
 function appUrlFrom(req: Request) {
   const env = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
@@ -68,7 +69,6 @@ async function handle(req: Request) {
   try {
     const { order, paid, pending } = await finalizeAqayepardakhtOrder({ transid, invoiceId, status, trackingNumber });
     const q = new URLSearchParams({ pay: paid ? "ok" : pending ? "pending" : "failed" });
-    if (order.viewToken) q.set("t", order.viewToken);
     return redirect(req, `/account/orders/${encodeURIComponent(order.orderNo)}?${q}`);
   } catch (err) {
     if (!isDomainError(err)) paymentLog("error", "callback.error", { kind: "order", invoiceId, transid, message: err instanceof Error ? err.message : "" });

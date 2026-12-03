@@ -9,10 +9,13 @@ export type ZarinpalCurrency = "IRT" | "IRR";
 export class ZarinpalError extends Error {
   status: number;
   code?: number;
-  constructor(message: string, status = 502, code?: number) {
+  /** خطای ارتباطی/موقت: نتیجه‌ی پرداخت نامعلوم است، نه ناموفق */
+  transient: boolean;
+  constructor(message: string, status = 502, code?: number, transient = false) {
     super(message);
     this.status = status;
     this.code = code;
+    this.transient = transient;
   }
 }
 
@@ -41,6 +44,31 @@ function truthyEnv(v: string | undefined) {
   return ["1", "true", "yes", "on"].includes((v || "").trim().toLowerCase());
 }
 
+let warnedSandboxInProd = false;
+
+/**
+ * حالت آزمایشی زرین‌پال — مثل آقای پرداخت، در production فقط با پرچم دوم، چون سندباکس هر پرداختی را
+ * تأیید می‌کند و یک ZARINPAL_SANDBOX=1 جامانده یعنی سفارش بی‌پول «پرداخت‌شده».
+ */
+export function isZarinpalSandbox() {
+  if (!truthyEnv(process.env.ZARINPAL_SANDBOX)) return false;
+  if (process.env.NODE_ENV === "production" && !truthyEnv(process.env.ZARINPAL_SANDBOX_ALLOW_PRODUCTION)) {
+    if (!warnedSandboxInProd) {
+      warnedSandboxInProd = true;
+      console.warn("[payment] ZARINPAL_SANDBOX is ignored in production; set ZARINPAL_SANDBOX_ALLOW_PRODUCTION=1 only on a staging server");
+    }
+    return false;
+  }
+  return true;
+}
+
+/** آدرس API؛ ZARINPAL_BASE_URL فقط بیرون از production (تست با درگاه ساختگی) */
+function apiHost(sandbox: boolean) {
+  const override = (process.env.ZARINPAL_BASE_URL || "").trim().replace(/\/$/, "");
+  if (override && process.env.NODE_ENV !== "production") return override;
+  return sandbox ? "https://sandbox.zarinpal.com" : "https://payment.zarinpal.com";
+}
+
 export function isZarinpalConfigured() {
   return Boolean((process.env.ZARINPAL_MERCHANT_ID || "").trim());
 }
@@ -51,10 +79,10 @@ export function getZarinpalConfig(appUrlOverride?: string): ZarinpalConfig {
     throw new ZarinpalError("مرچنت‌آیدی زرین‌پال روی سرور تنظیم نشده است", 503);
   }
 
-  const sandbox = truthyEnv(process.env.ZARINPAL_SANDBOX);
+  const sandbox = isZarinpalSandbox();
   const currency: ZarinpalCurrency = (process.env.ZARINPAL_CURRENCY || "IRT").trim().toUpperCase() === "IRR" ? "IRR" : "IRT";
   const appUrl = (appUrlOverride || process.env.NEXTAUTH_URL || "http://localhost:3000").replace(/\/$/, "");
-  const host = sandbox ? "https://sandbox.zarinpal.com" : "https://payment.zarinpal.com";
+  const host = apiHost(sandbox);
 
   return {
     merchantId,
@@ -67,7 +95,7 @@ export function getZarinpalConfig(appUrlOverride?: string): ZarinpalConfig {
 }
 
 export function zarinpalStartPayUrl(authority: string, config?: Pick<ZarinpalConfig, "sandbox">) {
-  const sandbox = config?.sandbox ?? truthyEnv(process.env.ZARINPAL_SANDBOX);
+  const sandbox = config?.sandbox ?? isZarinpalSandbox();
   const host = sandbox ? "https://sandbox.zarinpal.com" : "https://payment.zarinpal.com";
   return `${host}/pg/StartPay/${authority}`;
 }
@@ -125,16 +153,17 @@ async function postJson(url: string, body: unknown) {
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    throw new ZarinpalError("ارتباط با درگاه زرین‌پال برقرار نشد", 502);
+    throw new ZarinpalError("ارتباط با درگاه زرین‌پال برقرار نشد", 502, undefined, true);
   }
 
   let json: unknown = null;
   try {
     json = await res.json();
   } catch {
-    throw new ZarinpalError("پاسخ درگاه زرین‌پال قابل خواندن نبود", 502);
+    throw new ZarinpalError("پاسخ درگاه زرین‌پال قابل خواندن نبود", 502, undefined, true);
   }
   return json;
 }

@@ -19,7 +19,7 @@ import { activeGateway } from "@/lib/gateway";
 import { globalSingleton } from "@/lib/global-store";
 import { paymentLog } from "@/lib/payment-log";
 import { notify } from "@/lib/sms";
-import { ZarinpalError, getZarinpalConfig, zarinpalRequestPayment, zarinpalStartPayUrl, zarinpalVerifyPayment } from "@/lib/zarinpal";
+import { ZarinpalError, getZarinpalConfig, isZarinpalSandbox, zarinpalRequestPayment, zarinpalStartPayUrl, zarinpalVerifyPayment } from "@/lib/zarinpal";
 import { Order, type OrderDoc, type PayAttemptDoc } from "@/models/Order";
 import { orderDue, type PublicOrder } from "./order-types";
 import { canViewOrder, findOrderDoc, orderLink, refundCancelledOrderToWallet, toPublicOrder, type OrderUser } from "./orders";
@@ -172,12 +172,16 @@ function aqpVerify(attempt: PayAttemptDoc, trackingNumber: string) {
 
 function zarinpalVerify(attempt: PayAttemptDoc) {
   return async (): Promise<VerifyOutcome> => {
+    /* تراکنش آزمایشی فقط تا وقتی حالت آزمایشی روشن است؛ وگرنه سفارش واقعی بی‌پول «پرداخت‌شده» می‌شد */
+    if (attempt.sandbox && !isZarinpalSandbox()) {
+      return { ok: false, transient: false, error: "تراکنش آزمایشی (سندباکس) در حالت واقعی پذیرفته نمی‌شود" };
+    }
     try {
       const r = await zarinpalVerifyPayment({ amountToman: attempt.amount, authority: attempt.transid });
       return { ok: true, ref: r.refId };
     } catch (err) {
       if (!(err instanceof ZarinpalError)) throw err;
-      return { ok: false, transient: false, error: err.message, code: err.code };
+      return { ok: false, transient: err.transient, error: err.message, code: err.code };
     }
   };
 }
@@ -245,11 +249,15 @@ async function findByTransid(transid: string) {
   return (await Order.findOne({ "payAttempts.transid": transid })) as OrderDocument | null;
 }
 
-/** بازگشت از آقای پرداخت. پارامترها فقط برای پیدا کردن تراکنش‌اند؛ پرداخت را verify ثابت می‌کند. */
+/**
+ * بازگشت از آقای پرداخت. پارامترها فقط برای پیدا کردن تراکنش‌اند؛ پرداخت را verify ثابت می‌کند.
+ * transid لازم است: شماره‌ی سفارش ترتیبی و قابل حدس است و به‌تنهایی هیچ تراکنشی را نشان نمی‌دهد
+ * (وگرنه هر کسی با ?invoice_id= سفارش دیگران را «ناموفق» می‌کرد).
+ */
 export async function finalizeAqayepardakhtOrder(params: { transid: string; invoiceId?: string; status: string; trackingNumber?: string }): Promise<SettleResult> {
   const invoiceId = String(params.invoiceId || "").trim();
-  let transid = String(params.transid || "").trim();
-  const doc = transid ? await findByTransid(transid) : invoiceId ? ((await findOrderDoc(invoiceId)) as OrderDocument | null) : null;
+  const transid = String(params.transid || "").trim();
+  const doc = transid ? await findByTransid(transid) : null;
   if (!doc) {
     paymentLog("warn", "callback.unknown_transaction", { kind: "order", transid, invoiceId });
     throw bad("سفارش این پرداخت پیدا نشد", 404);
@@ -258,7 +266,6 @@ export async function finalizeAqayepardakhtOrder(params: { transid: string; invo
     paymentLog("warn", "callback.invoice_mismatch", { kind: "order", orderNo: doc.orderNo, transid, invoiceId });
     throw bad("اطلاعات بازگشت درگاه با سفارش هم‌خوانی ندارد", 400);
   }
-  if (!transid) transid = latestAttempt(doc)?.transid || "";
   const attempt = (doc.payAttempts || []).find((a) => a.transid === transid);
   if (!attempt) throw bad("تراکنشی برای این سفارش ثبت نشده است", 404);
   return settleAttempt(doc, attempt, {

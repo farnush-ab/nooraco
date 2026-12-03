@@ -5,6 +5,7 @@ import type { Types } from "mongoose";
 import { AdminError } from "@/lib/admin-error";
 import { isPhoneBlocked } from "@/lib/blocklist";
 import { getStoreSettings } from "@/lib/catalog-server";
+import { AQP_MIN_AMOUNT } from "@/lib/aqayepardakht";
 import { activeGateway } from "@/lib/gateway";
 import { dbConnect } from "@/lib/mongodb";
 import { notify } from "@/lib/sms";
@@ -92,7 +93,8 @@ export function toPublicOrder(doc: OrderDocument, opts?: { token?: boolean }): P
     carrier: doc.carrier || "",
     notes: doc.notes || "",
     createdAt: (doc.createdAt || new Date()).toISOString(),
-    statusHistory: (doc.statusHistory || []).map((h) => ({ status: h.status, at: new Date(h.at).toISOString(), by: h.by || "" })),
+    /* نام/شماره‌ی کارمند به مشتری (و دارنده‌ی لینک) نشان داده نمی‌شود؛ مقدار واقعی در دیتابیس می‌ماند */
+    statusHistory: (doc.statusHistory || []).map((h) => ({ status: h.status, at: new Date(h.at).toISOString(), by: h.by === "customer" ? "customer" : "shop" })),
     ...(opts?.token ? { viewToken: doc.viewToken } : {}),
     payPending: isPayPending(doc),
     payRef: doc.payRef || "",
@@ -191,6 +193,10 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
   let paymentMethod: PayMethod = input.pay;
   if (useWallet) {
     walletUsed = walletShare(priced.total, await getBalance(user.id));
+    /* مانده‌ی آنلاینِ کمتر از حداقل درگاه پرداخت‌شدنی نیست؛ سهم کیف پول کمی کم می‌شود */
+    if (input.pay === "online" && walletUsed < priced.total && priced.total - walletUsed < AQP_MIN_AMOUNT) {
+      walletUsed = Math.max(0, priced.total - AQP_MIN_AMOUNT);
+    }
     if (walletUsed >= priced.total && priced.total > 0) paymentMethod = "wallet";
     else if (input.pay === "wallet") throw bad("موجودی کیف پول برای کل سفارش کافی نیست؛ روش پرداخت دیگری هم انتخاب کنید");
   }
