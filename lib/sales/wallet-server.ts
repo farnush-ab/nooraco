@@ -24,12 +24,13 @@ import {
   AqayepardakhtError,
   aqayepardakhtCreate,
   aqayepardakhtVerify,
-  isAqayepardakhtConfigured,
   isAqayepardakhtSandbox,
   AQP_MAX_AMOUNT,
   AQP_MIN_AMOUNT,
 } from "@/lib/aqayepardakht";
 import { paymentLog } from "@/lib/payment-log";
+import { activeGateway } from "@/lib/gateway";
+import { ZarinpalError, getZarinpalConfig, isZarinpalSandbox, zarinpalRequestPayment, zarinpalStartPayUrl, zarinpalVerifyPayment } from "@/lib/zarinpal";
 import {
   WALLET_TXN_LABEL,
   type PublicTopup,
@@ -216,7 +217,7 @@ export async function getWalletSummary(userId: Uid): Promise<WalletSummary> {
   const w = settings.wallet;
   return {
     enabled: w.enabled,
-    canTopup: w.enabled && isAqayepardakhtConfigured(),
+    canTopup: w.enabled && activeGateway() !== null,
     balance,
     minTopup: w.minTopup,
     maxBalance: w.maxBalance,
@@ -248,7 +249,8 @@ export async function startTopup(user: { id: string; phone: string }, rawAmount:
   const settings = await getStoreSettings();
   const w = settings.wallet;
   if (!w.enabled) throw new WalletError("کیف پول فعلاً غیرفعال است");
-  if (!isAqayepardakhtConfigured()) throw new WalletError("درگاه پرداخت روی سرور تنظیم نشده است", 503);
+  const gateway = activeGateway();
+  if (!gateway) throw new WalletError("درگاه پرداخت روی سرور تنظیم نشده است", 503);
   const amount = Math.round(Number(rawAmount));
   if (!Number.isFinite(amount) || amount < w.minTopup) {
     throw new WalletError(`کمترین مبلغ شارژ ${w.minTopup.toLocaleString("fa-IR")} تومان است`);
@@ -273,17 +275,19 @@ export async function startTopup(user: { id: string; phone: string }, rawAmount:
     phone: user.phone,
     amount,
     status: "pending",
-    gateway: "aqayepardakht",
-    sandbox: isAqayepardakhtSandbox(),
+    gateway,
+    sandbox: gateway === "zarinpal" ? isZarinpalSandbox() : isAqayepardakhtSandbox(),
   });
   try {
-    const { transid, paymentUrl, sandbox } = await aqayepardakhtCreate({
-      amountToman: amount,
-      appUrl,
-      invoiceId: topup.invoiceId,
-      mobile: user.phone,
-      description: `شارژ کیف پول نوراکو — ${topup.invoiceId}`,
-    });
+    const description = `شارژ کیف پول نوراکو — ${topup.invoiceId}`;
+    let transid: string, paymentUrl: string, sandbox: boolean;
+    if (gateway === "zarinpal") {
+      const config = getZarinpalConfig(appUrl);
+      const r = await zarinpalRequestPayment({ amountToman: amount, description, mobile: user.phone, orderId: topup.invoiceId }, config);
+      ({ transid, paymentUrl, sandbox } = { transid: r.authority, paymentUrl: zarinpalStartPayUrl(r.authority, config), sandbox: config.sandbox });
+    } else {
+      ({ transid, paymentUrl, sandbox } = await aqayepardakhtCreate({ amountToman: amount, appUrl, invoiceId: topup.invoiceId, mobile: user.phone, description }));
+    }
     topup.transid = transid;
     topup.sandbox = sandbox;
     await topup.save();
@@ -366,9 +370,15 @@ export async function finalizeTopup(params: {
   }
 
   try {
-    await aqayepardakhtVerify({ amountToman: claimed.amount, transid: claimed.transid, sandbox: claimed.sandbox });
+    if (claimed.gateway === "zarinpal") {
+      if (claimed.sandbox && !isZarinpalSandbox()) throw new ZarinpalError("تراکنش آزمایشی (سندباکس) در حالت واقعی پذیرفته نمی‌شود", 409);
+      const r = await zarinpalVerifyPayment({ amountToman: claimed.amount, authority: claimed.transid });
+      if (!claimed.trackingNumber) claimed.trackingNumber = r.refId.slice(0, 64);
+    } else {
+      await aqayepardakhtVerify({ amountToman: claimed.amount, transid: claimed.transid, sandbox: claimed.sandbox });
+    }
   } catch (err) {
-    if (!(err instanceof AqayepardakhtError)) {
+    if (!(err instanceof AqayepardakhtError) && !(err instanceof ZarinpalError)) {
       claimed.status = "pending";
       await claimed.save();
       throw err;

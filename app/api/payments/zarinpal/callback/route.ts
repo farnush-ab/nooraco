@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { paymentLog } from "@/lib/payment-log";
 import { finalizeZarinpalCallback } from "@/lib/sales/payments";
+import { finalizeTopup, isTopupTransid } from "@/lib/sales/wallet-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,15 @@ export async function GET(req: Request) {
   const authority = (url.searchParams.get("Authority") || url.searchParams.get("authority") || "").trim();
   const status = (url.searchParams.get("Status") || url.searchParams.get("status") || "").trim();
   if (!authority) return redirect(req, "/account?pay=failed");
+  /* شارژ کیف پول با زرین‌پال */
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(authority) && (await isTopupTransid(authority))) {
+    try {
+      const { paid, pending, topup } = await finalizeTopup({ transid: authority, status: status === "OK" ? "1" : "0" });
+      return redirect(req, `/account?${new URLSearchParams({ wallet: paid ? "ok" : pending ? "pending" : "failed", amount: String(topup.amount) })}`);
+    } catch {
+      return redirect(req, "/account?wallet=failed");
+    }
+  }
   try {
     const { order, paid, pending } = await finalizeZarinpalCallback(authority, status);
     const q = new URLSearchParams({ pay: paid ? "ok" : pending ? "pending" : "failed" });
