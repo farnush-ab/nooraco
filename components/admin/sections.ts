@@ -36,6 +36,8 @@ import { PaymentsView } from "./PaymentsView";
 import { WalletView } from "./WalletView";
 import { CouponsView } from "./CouponsView";
 import { ShippingView } from "./ShippingView";
+import { CustomersView } from "./CustomersView";
+import { PartRequestsView } from "./PartRequestsView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -61,11 +63,11 @@ export const SECTIONS: SectionDef[] = [
   { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
   { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
   { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },
-  { id: "customers", label: "مشتریان", icon: Users, group: "افراد" },
+  { id: "customers", label: "مشتریان", icon: Users, group: "افراد", View: CustomersView },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
   { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات", View: ShippingView },
-  { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات" },
+  { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات", View: PartRequestsView },
   { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا", View: ContentView },
   { id: "security", label: "ورود و OTP", icon: KeyRound, group: "امنیت", View: SecurityView },
   { id: "settings", label: "تنظیمات فروشگاه", icon: Settings, group: "پلتفرم", View: SettingsView },

@@ -38,6 +38,15 @@ export function OrdersView({ state, reload }: SectionViewProps) {
     setPage(1);
   };
 
+  /* لینک از پروفایل مشتری: /admin?s=orders&q=N100001 → همه‌ی وضعیت‌ها با همین جستجو */
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("q");
+    if (fromUrl) {
+      setFilterRaw("");
+      setQ(fromUrl);
+    }
+  }, []);
+
   useEffect(() => {
     const t = setTimeout(() => {
       const next = q.trim();

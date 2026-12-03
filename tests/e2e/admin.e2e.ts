@@ -372,6 +372,63 @@ const shippingCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+/** مشتری با درخواست عمده و یک درخواست قطعه، برای هر عرض */
+async function seedRequests(width: number) {
+  await seedSales(width);
+  const H = await import("../../lib/sales/http");
+  const R = await import("../../lib/sales/requests");
+  const { User } = await import("../../models/User");
+  const phone = width === 390 ? "09136660390" : "09136661280";
+  const u = await User.findOneAndUpdate({ phone }, { $set: { name: `کارگاه‌دار ${width}`, wholesaleRequest: { status: "none" }, customerType: "retail" } }, { upsert: true, returnDocument: "after" });
+  const c = await H.customerFromSession({ user: { id: String(u._id) } });
+  await R.requestWholesale(c, { shopName: `تولیدی ${width}`, city: "تهران" });
+}
+
+async function seedPartRequest(width: number) {
+  await (await import("../../lib/mongodb")).dbConnect();
+  const H = await import("../../lib/sales/http");
+  const R = await import("../../lib/sales/requests");
+  const { User } = await import("../../models/User");
+  const phone = width === 390 ? "09137770390" : "09137771280";
+  const u = await User.findOneAndUpdate({ phone }, { $set: { name: `خیاط ${width}` } }, { upsert: true, returnDocument: "after" });
+  const c = await H.customerFromSession({ user: { id: String(u._id) } });
+  await R.createPartRequest(c, { machine: "JUKI DDL-8700", description: `دندانه‌ی سه‌میلی ${width}`, images: [] });
+}
+
+const customersCheck: Check = async (page, width) => {
+  const label = `/admin?s=customers@${width}`;
+  assert.equal(await panelTitle(page), "مشتریان", label);
+  await page.getByRole("tab", { name: /منتظر تأیید عمده/ }).click();
+  await visible(page, `کارگاه‌دار ${width}`).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText(`تولیدی ${width}`).first().waitFor();
+  await expectNoHorizontalScroll(page, `${label} sheet`);
+  await dialog.getByLabel("درصد تخفیف عمده").fill("60");
+  await dialog.getByRole("button", { name: "تأیید عمده" }).click();
+  await dialog.getByText(/۱ تا ۵۰/).first().waitFor();
+  await dialog.getByLabel("درصد تخفیف عمده").fill("12");
+  await dialog.getByRole("button", { name: "تأیید عمده" }).click();
+  await expectToast(page, "حساب عمده تأیید شد");
+  await dialog.getByText("عمده — ۱۲٪ تخفیف").waitFor();
+  await page.keyboard.press("Escape");
+  await expectNoHorizontalScroll(page, label);
+};
+
+const partRequestsCheck: Check = async (page, width) => {
+  const label = `/admin?s=part-requests@${width}`;
+  assert.equal(await panelTitle(page), "درخواست قطعه", label);
+  await visible(page, `دندانه‌ی سه‌میلی ${width}`).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "ثبت پاسخ و پیامک" }).click();
+  await dialog.getByText(/پاسخ را وارد کنید/).waitFor();
+  await dialog.getByLabel("پاسخ").fill("موجود است؛ کد DT-3");
+  await dialog.getByRole("button", { name: "ثبت پاسخ و پیامک" }).click();
+  await expectToast(page, "پاسخ ثبت شد");
+  await page.getByRole("tab", { name: /پاسخ‌داده/ }).click();
+  await visible(page, `دندانه‌ی سه‌میلی ${width}`).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
@@ -412,7 +469,7 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "ارسال", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "مشتریان", "تیم ادمین", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
 const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
@@ -458,6 +515,8 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=team", session: owner, check: teamCheck },
   { path: "/admin?s=orders", session: owner, setup: seedSales, check: ordersCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=payments", session: owner, check: paymentsCheck },
+  { path: "/admin?s=customers", session: owner, setup: seedRequests, check: customersCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=part-requests", session: owner, setup: seedPartRequest, check: partRequestsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=coupons", session: owner, check: couponsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=shipping", session: owner, check: shippingCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=wallet", session: owner, check: walletCheck, ignoreConsole: [/status of 400/] },
