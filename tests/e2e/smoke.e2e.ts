@@ -140,11 +140,64 @@ const cartCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const checkoutCheck: Check = async (page, width) => {
+  const label = `/checkout@${width}`;
+  await fillCart(page, 1);
+  await page.getByRole("heading", { name: "تسویه" }).waitFor();
+  /* تحویل حضوری + پرداخت در محل: بدون درگاه و بدون آدرس */
+  await page.getByRole("radio", { name: /^تحویل حضوری از فروشگاه/ }).check();
+  await page.getByRole("radio", { name: /پرداخت در محل/ }).check();
+  await shown(page, /قابل پرداخت/).waitFor();
+  await expectNoHorizontalScroll(page, `${label} form`);
+  await page.getByRole("button", { name: "ثبت سفارش" }).click();
+  await page.waitForURL(/\/account\/orders\/N\d+\?placed=1/, { timeout: 30_000 });
+  await shown(page, /سفارش ثبت شد/).waitFor();
+  await shown(page, "در انتظار تأیید").waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("nooraco_cart")), "[]", `${label}: cart emptied`);
+  await expectNoHorizontalScroll(page, `${label} order`);
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "لغو سفارش" }).click();
+  await shown(page, "این سفارش لغو شد.").waitFor();
+};
+
+const accountCheck: Check = async (page, width) => {
+  const label = `/account@${width}`;
+  await page.getByRole("heading", { name: "حساب من" }).waitFor();
+  /* همان مشتری در هر دو عرض: بار دوم درخواست از قبل در حال بررسی است */
+  if (!(await page.getByLabel("نام کارگاه یا فروشگاه").count())) {
+    await shown(page, /در حال بررسی است/).waitFor();
+    await expectNoHorizontalScroll(page, label);
+    return;
+  }
+  await page.getByLabel("نام کارگاه یا فروشگاه").fill(`کارگاه ${width}`);
+  await page.getByLabel("شهر", { exact: true }).fill("تهران");
+  await page.getByRole("button", { name: "ارسال درخواست" }).click();
+  await shown(page, /در حال بررسی است/).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const partsCheck: Check = async (page, width) => {
+  const label = `/parts@${width}`;
+  await page.getByLabel("چه قطعه‌ای لازم دارید؟").fill(`پایه‌ی دندانه‌دار ${width}`);
+  await page.getByLabel("مدل چرخ (اختیاری)").fill("JUKI DDL-8700");
+  await page.locator('input[type=file]').setInputFiles(require("node:path").join(__dirname, "..", "fixtures", "logo.png"));
+  await page.getByRole("img", { name: "عکس قطعه" }).waitFor();
+  await page.getByRole("button", { name: "ثبت درخواست" }).click();
+  await shown(page, /درخواست R\d+ ثبت شد/).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const customer = (n: string) => () => sessionFor("customer", n);
+
 export const PAGES: PageCase[] = [
   { path: "/" },
   { path: "/shop", check: shopCheck },
   { path: "/product/pin-dbx1-100", check: productCheck },
   { path: "/cart", check: cartCheck },
+  { path: "/checkout", session: customer("09124440001"), check: checkoutCheck },
+  { path: "/account", session: customer("09124440002"), check: accountCheck },
+  { path: "/parts", session: customer("09124440003"), check: partsCheck },
+  { path: "/parts?guest=1" },
   { path: "/login?callbackUrl=%2F", check: loginCheck },
   { path: "/login?callbackUrl=%2Faccount", check: loginNetworkCheck, ignoreConsole: [/net::ERR_FAILED/] },
   { path: "/admin", session: () => sessionFor("owner", "09120004444"), check: adminCheck },
