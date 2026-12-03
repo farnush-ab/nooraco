@@ -1,0 +1,95 @@
+/* فروشگاه مشتری: فهرست با جستجو/فیلتر/مرتب‌سازی و صفحه‌ی محصول. فقط سمت سرور. */
+import { getCatalogMeta } from "@/lib/catalog-server";
+import { MACHINE_TYPES, type Brand, type Category, type Machine, type MachineType, type Product as ProductT } from "@/lib/catalog-types";
+import { toEnDigits } from "@/lib/phone";
+import { escapeRegex, normalizeFaText } from "@/lib/text";
+import { Machine as MachineModel } from "@/models/Machine";
+import { Product } from "@/models/Product";
+import { clean, ready } from "@/lib/admin/common";
+
+export const SHOP_SORTS = { new: "تازه‌ترین", price_asc: "ارزان‌ترین", price_desc: "گران‌ترین" } as const;
+export type ShopSort = keyof typeof SHOP_SORTS;
+
+export interface ShopQuery {
+  q?: string;
+  category?: string;
+  brand?: string;
+  machine?: string;
+  type?: string;
+  available?: boolean;
+  sort?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ShopPage {
+  items: ProductT[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function listShopProducts(query: ShopQuery): Promise<ShopPage> {
+  await ready();
+  const pageSize = Math.min(48, Math.max(1, Math.floor(Number(query.pageSize) || 24)));
+  const page = Math.max(1, Math.floor(Number(query.page) || 1));
+  const meta = await getCatalogMeta();
+  const filter: Record<string, unknown> = {};
+  if (query.category) {
+    const children = meta.categories.filter((c) => c.parent === query.category).map((c) => c.id);
+    filter.category = { $in: [query.category, ...children] };
+  }
+  if (query.brand) filter.brand = query.brand;
+  if (query.machine) filter.compatibleMachines = query.machine;
+  if (query.type && MACHINE_TYPES.includes(query.type as MachineType)) filter.machineTypes = query.type;
+  if (query.available) filter.available = true;
+  const q = toEnDigits(normalizeFaText(query.q || "")).slice(0, 60);
+  if (q) {
+    const re = new RegExp(escapeRegex(q), "i");
+    const machineIds = (await MachineModel.find({ model: re }).select("id").lean()).map((m) => m.id);
+    filter.$or = [{ name: re }, { sku: re }, { "variants.sku": re }, ...(machineIds.length ? [{ compatibleMachines: { $in: machineIds } }] : [])];
+  }
+  /* قیمت روی تماس (null) همیشه آخر */
+  const sort: Record<string, 1 | -1> =
+    query.sort === "price_asc" ? { _p: 1, _id: -1 } : query.sort === "price_desc" ? { _p: -1, _id: -1 } : { available: -1, createdAt: -1, _id: -1 };
+  const priceKey = query.sort === "price_desc" ? -1 : 1e15;
+  const [docs, total] = await Promise.all([
+    Product.aggregate([
+      { $match: filter },
+      { $addFields: { _p: { $ifNull: ["$price", priceKey] } } },
+      { $sort: sort },
+      { $skip: (page - 1) * pageSize },
+      { $limit: pageSize },
+      { $project: { _p: 0 } },
+    ]),
+    Product.countDocuments(filter),
+  ]);
+  return { items: docs.map((d) => clean<ProductT>(d)), total, page, pageSize };
+}
+
+export interface ShopProduct {
+  product: ProductT;
+  brand: Brand | null;
+  category: Category | null;
+  parentCategory: Category | null;
+  machines: Machine[];
+  related: ProductT[];
+}
+
+export async function getShopProduct(id: string): Promise<ShopProduct | null> {
+  await ready();
+  const doc = await Product.findOne({ id: String(id || "") }).lean();
+  if (!doc) return null;
+  const product = clean<ProductT>(doc);
+  const meta = await getCatalogMeta();
+  const category = meta.categories.find((c) => c.id === product.category) || null;
+  const relatedDocs = await Product.find({ category: product.category, id: { $ne: product.id }, available: true }).sort({ featured: -1, sort: 1 }).limit(4).lean();
+  return {
+    product,
+    brand: meta.brands.find((b) => b.id === product.brand) || null,
+    category,
+    parentCategory: category?.parent ? meta.categories.find((c) => c.id === category.parent) || null : null,
+    machines: meta.machines.filter((m) => product.compatibleMachines.includes(m.id)),
+    related: relatedDocs.map((d) => clean<ProductT>(d)),
+  };
+}

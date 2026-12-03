@@ -122,7 +122,7 @@ async function ownerPhones(): Promise<string[]> {
   return owners.map((o) => o.phone);
 }
 
-async function loadProducts(lines: CartLine[]): Promise<Map<string, PricingProduct>> {
+export async function loadProducts(lines: CartLine[]): Promise<Map<string, PricingProduct>> {
   const ids = Array.from(new Set((Array.isArray(lines) ? lines : []).map((l) => String(l?.productId ?? ""))));
   const docs = await Product.find({ id: { $in: ids } }).lean();
   return new Map(
