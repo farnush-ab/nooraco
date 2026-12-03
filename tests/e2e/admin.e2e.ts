@@ -305,6 +305,36 @@ const ordersCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const paymentsCheck: Check = async (page, width) => {
+  const label = `/admin?s=payments@${width}`;
+  assert.equal(await panelTitle(page), "پرداخت‌ها", label);
+  await page.getByRole("tab", { name: "در انتظار" }).click();
+  await page.getByRole("tab", { name: "همه" }).click();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const walletCheck: Check = async (page, width) => {
+  const label = `/admin?s=wallet@${width}`;
+  assert.equal(await panelTitle(page), "کیف پول مشتریان", label);
+  const phone = salesFixture[width].customerPhone;
+  await page.getByLabel("موبایل مشتری").fill(phone);
+  await page.getByLabel("مبلغ (تومان)").fill("۵۰.۰۰۰");
+  await page.getByLabel("دلیل", { exact: true }).fill(`هدیه ${width}`);
+  await page.getByRole("button", { name: "ثبت", exact: true }).click();
+  await expectToast(page, "موجودی به‌روز شد");
+  await visible(page, `هدیه ${width}`).waitFor();
+  await page.getByLabel("موبایل", { exact: true }).fill(phone);
+  await page.getByRole("button", { name: "بررسی", exact: true }).click();
+  await visible(page, /سالم است/).waitFor();
+  await page.getByLabel(/اعتبار هدیه بعد از تحویل/).fill("50");
+  await page.getByRole("button", { name: "ذخیره‌ی تنظیمات" }).click();
+  await expectToast(page, /۰ تا ۳۰/);
+  await page.getByLabel(/اعتبار هدیه بعد از تحویل/).fill("2");
+  await page.getByRole("button", { name: "ذخیره‌ی تنظیمات" }).click();
+  await expectToast(page, "تنظیمات ذخیره شد");
+  await expectNoHorizontalScroll(page, label);
+};
+
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
@@ -345,7 +375,7 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
 const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
@@ -390,4 +420,6 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=security", session: owner, check: securityCheck },
   { path: "/admin?s=team", session: owner, check: teamCheck },
   { path: "/admin?s=orders", session: owner, setup: seedSales, check: ordersCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=payments", session: owner, check: paymentsCheck },
+  { path: "/admin?s=wallet", session: owner, check: walletCheck, ignoreConsole: [/status of 400/] },
 ];

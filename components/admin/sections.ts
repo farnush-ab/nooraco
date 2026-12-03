@@ -32,6 +32,8 @@ import { SettingsView } from "./SettingsView";
 import { SecurityView } from "./SecurityView";
 import { TeamView } from "./TeamView";
 import { OrdersView } from "./OrdersView";
+import { PaymentsView } from "./PaymentsView";
+import { WalletView } from "./WalletView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -50,8 +52,8 @@ export interface SectionDef {
 export const SECTIONS: SectionDef[] = [
   { id: "dashboard", label: "داشبورد", icon: LayoutGrid, group: "کلی", View: DashboardView },
   { id: "orders", label: "سفارش‌ها", icon: Package, group: "فروش", View: OrdersView },
-  { id: "payments", label: "پرداخت‌ها", icon: CreditCard, group: "فروش" },
-  { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش" },
+  { id: "payments", label: "پرداخت‌ها", icon: CreditCard, group: "فروش", View: PaymentsView },
+  { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش", View: WalletView },
   { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش" },
   { id: "products", label: "محصولات", icon: Box, group: "فروشگاه", View: ProductsView },
   { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
