@@ -14,6 +14,8 @@ const owner = () => sessionFor("owner", "09120004444");
 export const salesFixture: Record<number, { online: string; pickup: string; customerPhone: string }> = {};
 
 export async function seedSales(width: number) {
+  /* یک‌بار برای هر عرض؛ بیشتر از آن به سقف «۵ سفارش در ساعت» همان شماره می‌خورد */
+  if (salesFixture[width]) return;
   process.env.AQAYEPARDAKHT_SANDBOX = "1";
   await (await import("../../lib/mongodb")).dbConnect();
   await (await import("../../lib/seed")).ensureSeeded();
