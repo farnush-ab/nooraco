@@ -64,7 +64,14 @@ export async function quoteCart(
 
   const province = isProvince(opts.province) ? opts.province : "";
   const shippingOptions = province ? shippingOptionsFor(province, settings.shipping) : settings.shipping.methods.filter((m) => m.enabled);
-  const shipping = province ? shippingOptions.find((m) => m.id === opts.shippingMethod) || shippingOptions[0] || null : null;
+  /* تحویل حضوری آدرس و استان نمی‌خواهد؛ بقیه فقط وقتی استان معلوم است */
+  const chosen = settings.shipping.methods.find((m) => m.id === opts.shippingMethod && m.enabled);
+  const shipping =
+    chosen && !chosen.needsAddress
+      ? chosen
+      : province
+        ? shippingOptions.find((m) => m.id === opts.shippingMethod) || shippingOptions[0] || null
+        : null;
 
   const empty: CartQuote = {
     items: [],

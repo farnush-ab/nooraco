@@ -55,3 +55,15 @@ test("shop listing filters by machine type and sorts by price", async () => {
   assert.equal(p?.product.variants.length, 1);
   assert.equal(await S.getShopProduct("nope"), null);
 });
+
+test("pickup needs no province; an addressed method needs one", async () => {
+  const lines = [{ productId: "t-belt", qty: 1 }];
+  const pickup = await Q.quoteCart(lines, { shippingMethod: "pickup" });
+  assert.equal(pickup.shipping?.id, "pickup");
+  assert.equal(pickup.total, 120_000);
+  const post = await Q.quoteCart(lines, { shippingMethod: "post" });
+  assert.equal(post.shipping, null);
+  const tehran = await Q.quoteCart(lines, { shippingMethod: "tehran-courier", province: "تهران" });
+  assert.equal(tehran.shipping?.id, "tehran-courier");
+  assert.equal(tehran.total, 200_000);
+});

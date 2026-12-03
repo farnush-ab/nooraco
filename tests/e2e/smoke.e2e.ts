@@ -117,10 +117,34 @@ const productCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+/** سبد را مستقیم در localStorage می‌گذارد (مثل وقتی مشتری از صفحه‌ی محصول افزوده) */
+async function fillCart(page: import("playwright").Page, qty = 2) {
+  await page.evaluate((q) => {
+    localStorage.setItem(
+      "nooraco_cart",
+      JSON.stringify([{ key: "pin-dbx1-100~", productId: "pin-dbx1-100", variantId: "", qty: q, name: "سوزن DBx1", sku: "PIN-DBX1-100", image: "", unitLabel: "بسته", price: 280000 }])
+    );
+  }, qty);
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+
+const cartCheck: Check = async (page, width) => {
+  const label = `/cart@${width}`;
+  await shown(page, "سبد خرید خالی است.").waitFor();
+  await fillCart(page);
+  await shown(page, "۵۶۰٬۰۰۰ تومان").waitFor();
+  await page.getByRole("button", { name: "یکی بیشتر" }).click();
+  await shown(page, "۸۴۰٬۰۰۰ تومان").waitFor();
+  await page.getByRole("button", { name: /^حذف / }).click();
+  await shown(page, "سبد خرید خالی است.").waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
 export const PAGES: PageCase[] = [
   { path: "/" },
   { path: "/shop", check: shopCheck },
   { path: "/product/pin-dbx1-100", check: productCheck },
+  { path: "/cart", check: cartCheck },
   { path: "/login?callbackUrl=%2F", check: loginCheck },
   { path: "/login?callbackUrl=%2Faccount", check: loginNetworkCheck, ignoreConsole: [/net::ERR_FAILED/] },
   { path: "/admin", session: () => sessionFor("owner", "09120004444"), check: adminCheck },
