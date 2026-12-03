@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { Box, Factory, FolderTree, Tag, Users, type LucideIcon } from "lucide-react";
+import type { AdminSection } from "@/lib/roles";
 import type { SectionViewProps } from "./sections";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
@@ -25,6 +27,8 @@ export function DashboardView({ state }: SectionViewProps) {
           <p>نمای کلی فروشگاه {b.name}</p>
         </div>
       </div>
+
+      {state.alerts ? <SalesAlerts alerts={state.alerts} sections={state.sections} /> : null}
 
       <div className="adm-stat-grid">
         {STATS.filter(({ key }) => state.counts[key] !== null).map(({ key, label, icon: Icon }) => (
@@ -70,5 +74,38 @@ export function DashboardView({ state }: SectionViewProps) {
         </dl>
       </section>
     </div>
+  );
+}
+
+function SalesAlerts({ alerts, sections }: { alerts: NonNullable<SectionViewProps["state"]["alerts"]>; sections: AdminSection[] }) {
+  const items: { section: AdminSection; label: string; n: number }[] = [
+    { section: "orders", label: "سفارش منتظر تأیید", n: alerts.pendingOrders },
+    { section: "payments", label: "پرداخت در انتظار بررسی", n: alerts.payPending },
+    { section: "part-requests", label: "درخواست قطعه‌ی بی‌پاسخ", n: alerts.newPartRequests },
+    { section: "customers", label: "درخواست عمده‌ی منتظر", n: alerts.pendingWholesale },
+  ];
+  return (
+    <>
+      <div className="adm-stat-grid">
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">سفارش امروز</span>
+          <span className="adm-stat-value">{fa(alerts.today.orders)}</span>
+        </div>
+        <div className="adm-stat-card">
+          <span className="adm-stat-label">فروش پرداخت‌شده‌ی امروز (تومان)</span>
+          <span className="adm-stat-value">{fa(alerts.today.revenue)}</span>
+        </div>
+      </div>
+      <div className="adm-alerts" aria-label="کارهای منتظر">
+        {items
+          .filter((i) => sections.includes(i.section))
+          .map((i) => (
+            <Link key={i.section} href={`/admin?s=${i.section}`} className={`adm-alert${i.n ? " hot" : ""}`}>
+              <span>{i.label}</span>
+              <strong>{fa(i.n)}</strong>
+            </Link>
+          ))}
+      </div>
+    </>
   );
 }

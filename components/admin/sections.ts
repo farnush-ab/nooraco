@@ -38,6 +38,8 @@ import { CouponsView } from "./CouponsView";
 import { ShippingView } from "./ShippingView";
 import { CustomersView } from "./CustomersView";
 import { PartRequestsView } from "./PartRequestsView";
+import { InsightsView } from "./InsightsView";
+import { ReportsView } from "./ReportsView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -64,14 +66,14 @@ export const SECTIONS: SectionDef[] = [
   { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
   { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد", View: CustomersView },
-  { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
+  { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد", View: InsightsView },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
   { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات", View: ShippingView },
   { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات", View: PartRequestsView },
   { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا", View: ContentView },
   { id: "security", label: "ورود و OTP", icon: KeyRound, group: "امنیت", View: SecurityView },
   { id: "settings", label: "تنظیمات فروشگاه", icon: Settings, group: "پلتفرم", View: SettingsView },
-  { id: "reports", label: "گزارش‌ها", icon: BarChart3, group: "پلتفرم" },
+  { id: "reports", label: "گزارش‌ها", icon: BarChart3, group: "پلتفرم", View: ReportsView },
 ];
 
 /** بخش‌هایی که این نقش می‌بیند و View دارند، گروه‌بندی‌شده به ترتیب SECTIONS */

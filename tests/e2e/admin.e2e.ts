@@ -429,6 +429,31 @@ const partRequestsCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const reportsCheck: Check = async (page, width) => {
+  const label = `/admin?s=reports@${width}`;
+  assert.equal(await panelTitle(page), "گزارش‌ها", label);
+  await page.getByRole("heading", { name: "فروش ماهانه (تومان)" }).waitFor();
+  await page.getByRole("heading", { name: "فروش به تفکیک استان" }).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const insightsCheck: Check = async (page, width) => {
+  const label = `/admin?s=insights@${width}`;
+  assert.equal(await panelTitle(page), "شناخت مشتری", label);
+  await page.getByRole("heading", { name: /در خطر/ }).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const dashboardAlertsCheck: Check = async (page, width) => {
+  const label = `/admin?s=dashboard(alerts)@${width}`;
+  assert.equal(await panelTitle(page), "داشبورد", label);
+  const link = page.getByRole("link", { name: /سفارش منتظر تأیید/ });
+  await link.waitFor();
+  await link.click();
+  await page.waitForURL(/s=orders/);
+  assert.equal(await panelTitle(page), "سفارش‌ها", `${label}: link opens orders`);
+};
+
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
@@ -469,8 +494,8 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "مشتریان", "تیم ادمین", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
-const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "مشتریان", "شناخت مشتری", "تیم ادمین", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه", "گزارش‌ها"];
+const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "شناخت مشتری", "محتوای سایت", "گزارش‌ها"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
 const listBehaviourCheck: Check = async (page, width) => {
@@ -517,6 +542,9 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=payments", session: owner, check: paymentsCheck },
   { path: "/admin?s=customers", session: owner, setup: seedRequests, check: customersCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=part-requests", session: owner, setup: seedPartRequest, check: partRequestsCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=reports", session: owner, setup: seedSales, check: reportsCheck },
+  { path: "/admin?s=insights", session: owner, check: insightsCheck },
+  { path: "/admin?s=dashboard&t=alerts", session: owner, setup: seedSales, check: dashboardAlertsCheck },
   { path: "/admin?s=coupons", session: owner, check: couponsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=shipping", session: owner, check: shippingCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=wallet", session: owner, check: walletCheck, ignoreConsole: [/status of 400/] },
