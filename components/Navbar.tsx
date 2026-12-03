@@ -30,6 +30,10 @@ export default function Navbar({ solid = false }: { solid?: boolean }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  /* روی ویدیوی هیرو (بالای صفحه‌ی اصلی) متن و آیکون روشن؛ بعد از اسکرول تیره */
+  const overHero = !scrolled && !solid;
+  const ink = overHero ? "text-white" : "text-ink-900";
+
   return (
     <>
       <header
@@ -46,7 +50,7 @@ export default function Navbar({ solid = false }: { solid?: boolean }) {
           <ul className="hidden items-center gap-8 lg:flex">
             {links.map((l) => (
               <li key={l.label}>
-                <a href={l.href} className="hover-line text-xs text-ink-900/85">
+                <a href={l.href} className={`hover-line text-xs ${overHero ? "text-white/90" : "text-ink-900/85"}`}>
                   {l.label}
                 </a>
               </li>
@@ -54,13 +58,13 @@ export default function Navbar({ solid = false }: { solid?: boolean }) {
           </ul>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <a href="/shop?focus=search" className="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label="جستجوی قطعه">
+            <a href="/shop?focus=search" className={`grid h-11 w-11 place-items-center rounded-full ${ink} hover:bg-ink-900/5`} aria-label="جستجوی قطعه">
               <Search className="h-4 w-4" />
             </a>
-            <a href="/account" className="grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label="حساب کاربری">
+            <a href="/account" className={`grid h-11 w-11 place-items-center rounded-full ${ink} hover:bg-ink-900/5`} aria-label="حساب کاربری">
               <User className="h-4 w-4" />
             </a>
-            <a href="/cart" className="relative grid h-11 w-11 place-items-center rounded-full text-ink-900 hover:bg-ink-900/5" aria-label={count ? `سبد خرید، ${fa(count)} کالا` : "سبد خرید"}>
+            <a href="/cart" className={`relative grid h-11 w-11 place-items-center rounded-full ${ink} hover:bg-ink-900/5`} aria-label={count ? `سبد خرید، ${fa(count)} کالا` : "سبد خرید"}>
               <ShoppingBag className="h-4 w-4" />
               {count ? (
                 <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-ink-900 px-1 text-[10px] text-ink-100">{fa(count)}</span>
@@ -75,7 +79,7 @@ export default function Navbar({ solid = false }: { solid?: boolean }) {
             </a>
             <button
               onClick={() => setOpen(true)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-ink-900/20 bg-ink-50/40 text-ink-900 backdrop-blur lg:hidden"
+              className={`grid h-11 w-11 place-items-center rounded-full border backdrop-blur lg:hidden ${overHero ? "border-white/40 bg-white/10 text-white" : "border-ink-900/20 bg-ink-50/40 text-ink-900"}`}
               aria-label="منو"
             >
               <Menu className="h-4 w-4" />

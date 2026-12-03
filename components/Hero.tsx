@@ -27,11 +27,11 @@ export default function Hero() {
   const contentY = useTransform(scrollYProgress, [0, 1], [0, -60]);
   const fade = useTransform(scrollYProgress, [0, 0.9], [1, 0]);
 
-  // Prefer the /hero.mp4 clip; fall back to the still photo, then the 3D scene.
+  // Prefer the video (portrait /hero-mobile.mp4 on phones, /hero.mp4 on
+  // desktop); fall back to the still photo, then the 3D scene.
   const [useVideo, setUseVideo] = useState(true);
   const [useImage, setUseImage] = useState(true);
-  // On mobile we fit the whole photo (contain) so the scissors and tape
-  // stay visible; the ken-burns zoom is desktop-only so it doesn't crop them.
+  // Phones: the video fills the whole hero, portrait (no backdrop, no edge fade).
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const on = () => setCompact(window.innerWidth < 1024);
@@ -58,11 +58,11 @@ export default function Hero() {
       }}
       className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden"
     >
-      {/* two-tone studio backdrop (also the base behind the 3D fallback);
-          softened on mobile so the fitted photo dissolves into it cleanly */}
+      {/* two-tone studio backdrop — only behind the photo / 3D fallbacks;
+          the video covers the whole hero by itself */}
       <div
         aria-hidden
-        className={`absolute inset-0 -z-20 ${useImage && compact ? "scale-125 blur-2xl" : ""}`}
+        className={`absolute inset-0 -z-20 ${useVideo ? "hidden" : ""} ${useImage && compact ? "scale-125 blur-2xl" : ""}`}
       >
         <svg viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" className="h-full w-full">
           <defs>
@@ -86,28 +86,20 @@ export default function Hero() {
       {/* visual layer: video (preferred), then photo, then the 3D still-life */}
       <div aria-hidden className="absolute inset-0 z-0">
         {useVideo ? (
+          /* phones get the portrait cut (public/hero-mobile.mp4 — replace it
+             with a real vertical clip any time, same name); desktop the 16:9 one */
           <motion.video
-            src="/hero.mp4"
             autoPlay
             muted
             loop
             playsInline
             preload="auto"
-            onError={() => setUseVideo(false)}
-            style={{
-              x: reduce ? 0 : sx,
-              y: reduce ? 0 : sy,
-              ...(compact
-                ? {
-                    maskImage:
-                      "linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%)",
-                    WebkitMaskImage:
-                      "linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%)",
-                  }
-                : {}),
-            }}
-            className="h-full w-full select-none object-contain object-center lg:object-cover"
-          />
+            style={{ x: reduce || compact ? 0 : sx, y: reduce || compact ? 0 : sy }}
+            className="h-full w-full select-none object-cover object-center"
+          >
+            <source src="/hero-mobile.mp4" type="video/mp4" media="(max-width: 1023px)" />
+            <source src="/hero.mp4" type="video/mp4" onError={() => setUseVideo(false)} />
+          </motion.video>
         ) : useImage ? (
           <motion.img
             src="/hero.png"
