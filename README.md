@@ -55,10 +55,14 @@ app/
   (site)/           ← همه‌ی صفحات مشتری (گروه مسیر؛ در URL دیده نمی‌شود)
     page.tsx        ← لندینگ: ترتیب بخش‌ها (اینجا بخش اضافه/کم کن)
     login/          ← ورود با موبایل و کد پیامکی
+    shop/ product/[id]/ cart/ checkout/ account/ account/orders/[no]/ parts/ journal/ journal/[id]/
+                    ← فروشگاه (Server Component با searchParams)، سبد و تسویه، حساب، پیگیری سفارش، درخواست قطعه، مجله
   admin/            ← پنل مدیریت (بیرون از (site)؛ گارد سمت سرور در layout.tsx؛ بخش فعال در ?s=)
     admin.css       ← CSSِ .adm- (منتقل از پرودید، بازرنگ‌شده با ink) + کیت رابط
   api/              ← auth/*، catalog، media/[kind]/[file] (سرو عکس)، admin/* (همه‌ی بخش‌های پنل)،
                       و فروش مشتری: orders، payments/*، wallet، coupons، shipping، me، part-requests، media/upload
+components/site/    ← قطعه‌های صفحه‌های فروشگاه: SiteShell، ProductCard، AddToCart، PriceTag، CartView،
+                      CheckoutForm، AccountView، OrderView، PartRequestForm، styles.ts (کلاس‌های مشترک)
 components/admin/   ← AdminShell، sections.ts (فهرست بخش‌ها)، یک View برای هر بخش
   ui/               ← کیت رابط پنل: Sheet، ConfirmDialog، Field، Button، Toggle، DataList،
                       ImageInput، toast، useFocusTrap، useAdminAction
@@ -130,8 +134,11 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
   ذخیره نشده‌اند، پیش‌فرض‌های `lib/sales/shipping.ts` و `lib/sales/wallet.ts` به کار می‌روند.
 - عکس‌ها در `uploads/<products|categories|brands|posts|requests>/` و از `/api/media/<kind>/<file>` سرو می‌شوند؛
   عکسی که از محصول/دسته/برند/مطلب برداشته یا حذف شود از دیسک هم پاک می‌شود.
-- مجله، سؤالات متداول و آمار صفحه‌ی اصلی در دیتابیس‌اند و در `/api/catalog` (کلید `content`) هستند؛
-  ولی لندینگ هنوز داده‌ی ثابتِ داخل کامپوننت‌ها را نشان می‌دهد — اتصالش در برنامه‌ی ۴ است.
+- لندینگ داده را هر بار از دیتابیس می‌گیرد (`lib/landing-data.ts` → props بخش‌ها): دسته‌ها و تعداد کالا،
+  کالاهای ویژه (افزودن واقعی به سبد)، برندها، آمار، مجله، سؤالات، تماس. اگر خواندن نشد، هر بخش همان
+  محتوای ثابت داخل کامپوننت را نشان می‌دهد؛ ظاهر لندینگ دست نخورده است.
+- **سبد** در `localStorage` (`lib/cart.ts`، کلید `nooraco_cart`) با یک کپی نمایشی از هر کالا؛ مبلغ واقعی
+  همیشه از `POST /api/cart/quote` (`lib/sales/quote.ts` → `priceCart`؛ ردیف خراب جدا گزارش می‌شود).
 
 ## ۵) چطور چیزها را عوض کنی (How to change it)
 
@@ -156,6 +163,8 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
   `lib/roles.ts`. جریانش را به `ADMIN_PAGES` در `tests/e2e/admin.e2e.ts` اضافه کن.
 - **مالک‌ها:** مالک‌های بعدی از «تیم ادمین» اضافه می‌شوند. فروشگاه همیشه دست‌کم یک مالک فعال
   دارد و هیچ‌کس نقش/وضعیت خودش را عوض نمی‌کند.
+- **صفحه‌ی داخلی تازه:** با `SiteShell` (سربرگ ثابت با سبد و حساب + فوتر با تماس واقعی) و کلاس‌های
+  `components/site/styles.ts` تا هم‌شکل لندینگ بماند.
 - **افزودن صفحه‌ی مشتری:** زیر `app/(site)/`. هر صفحه‌ی جدید را به `PAGES` در
   `tests/e2e/smoke.e2e.ts` اضافه کن.
 - **وردمارک شیشه‌ای:** کلاس `.hero-glass` در `globals.css`.
