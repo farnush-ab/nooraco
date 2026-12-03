@@ -335,6 +335,43 @@ const walletCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+const couponsCheck: Check = async (page, width) => {
+  const label = `/admin?s=coupons@${width}`;
+  assert.equal(await panelTitle(page), "تخفیف‌ها", label);
+  const code = `SPRING${width}`;
+  await page.getByRole("button", { name: "کد تازه" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("کد", { exact: true }).fill("ab");
+  await dialog.getByRole("button", { name: "ذخیره" }).click();
+  await dialog.getByText(/حداقل ۴/).waitFor();
+  await dialog.getByLabel("کد", { exact: true }).fill(code);
+  await dialog.getByLabel("درصد تخفیف").fill("۱۵");
+  await dialog.getByLabel("سقف استفاده‌ی کل").fill("100");
+  await expectNoHorizontalScroll(page, `${label} form`);
+  await dialog.getByRole("button", { name: "ذخیره" }).click();
+  await expectToast(page, "ذخیره شد");
+  await visible(page, code).click();
+  await page.getByRole("dialog").getByRole("button", { name: "حذف" }).click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "حذف", exact: true }).click();
+  await expectToast(page, "حذف شد");
+  await expectNoHorizontalScroll(page, label);
+};
+
+const shippingCheck: Check = async (page, width) => {
+  const label = `/admin?s=shipping@${width}`;
+  assert.equal(await panelTitle(page), "ارسال", label);
+  const fee = page.getByLabel("هزینه (تومان)").nth(1);
+  await fee.fill(width === 390 ? "۹۵.۰۰۰" : "95000");
+  await page.getByText("۹۵٬۰۰۰ تومان").first().waitFor();
+  await page.getByRole("button", { name: "ذخیره‌ی روش‌های ارسال" }).click();
+  await expectToast(page, "ذخیره شد");
+  assert.equal(await page.getByLabel("هزینه (تومان)").nth(1).inputValue(), "95000", `${label}: saved fee`);
+  await page.getByRole("button", { name: "روش ارسال تازه" }).click();
+  await page.getByRole("button", { name: "ذخیره‌ی روش‌های ارسال" }).click();
+  await expectToast(page, /عنوان روش ارسال/);
+  await expectNoHorizontalScroll(page, label);
+};
+
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
@@ -375,7 +412,7 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "تیم ادمین", "ارسال", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه"];
 const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "محتوای سایت"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
@@ -421,5 +458,7 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=team", session: owner, check: teamCheck },
   { path: "/admin?s=orders", session: owner, setup: seedSales, check: ordersCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=payments", session: owner, check: paymentsCheck },
+  { path: "/admin?s=coupons", session: owner, check: couponsCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=shipping", session: owner, check: shippingCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=wallet", session: owner, check: walletCheck, ignoreConsole: [/status of 400/] },
 ];

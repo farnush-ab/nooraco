@@ -34,6 +34,8 @@ import { TeamView } from "./TeamView";
 import { OrdersView } from "./OrdersView";
 import { PaymentsView } from "./PaymentsView";
 import { WalletView } from "./WalletView";
+import { CouponsView } from "./CouponsView";
+import { ShippingView } from "./ShippingView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -54,7 +56,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "orders", label: "سفارش‌ها", icon: Package, group: "فروش", View: OrdersView },
   { id: "payments", label: "پرداخت‌ها", icon: CreditCard, group: "فروش", View: PaymentsView },
   { id: "wallet", label: "کیف پول مشتریان", icon: Wallet, group: "فروش", View: WalletView },
-  { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش" },
+  { id: "coupons", label: "تخفیف‌ها", icon: BadgePercent, group: "فروش", View: CouponsView },
   { id: "products", label: "محصولات", icon: Box, group: "فروشگاه", View: ProductsView },
   { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
   { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
@@ -62,7 +64,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد" },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد" },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
-  { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات" },
+  { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات", View: ShippingView },
   { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات" },
   { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا", View: ContentView },
   { id: "security", label: "ورود و OTP", icon: KeyRound, group: "امنیت", View: SecurityView },

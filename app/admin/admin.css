@@ -420,3 +420,4 @@ fieldset.adm-field { border: 0; padding: 0; margin: 0; }
   .adm-lines li { grid-template-columns: 1fr auto; }
   .adm-lines-qty { grid-column: 1; }
 }
+.adm-toggle-stack { display: flex; flex-direction: column; gap: 4px; }
