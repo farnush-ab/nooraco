@@ -77,6 +77,8 @@ export async function advanceOrder(
   if (!isOrderStatus(to)) throw bad("وضعیت نامعتبر است");
   if (to === "cancelled") throw bad("برای لغو از «لغو سفارش» استفاده کنید");
   const from = doc.status;
+  /* کلیک دوم یا صفحه‌ی کهنه: کس دیگری همین الان همین کار را کرد */
+  if (from === to) throw bad("وضعیت سفارش همین الان عوض شد؛ صفحه را تازه کنید", 409);
   if (!canMoveTo(from, to)) throw bad(`تغییر از «${ORDER_STATUS_LABEL[from]}» به «${ORDER_STATUS_LABEL[to]}» مجاز نیست`);
   /* سفارش غیرِ پرداخت در محل تا پرداخت نشده جلو نمی‌رود */
   if (doc.paymentMethod !== "cod" && doc.paymentStatus !== "paid") throw bad("این سفارش هنوز پرداخت نشده است");

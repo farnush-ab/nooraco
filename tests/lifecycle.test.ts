@@ -115,6 +115,10 @@ test("two concurrent status changes: one wins, the other gets 409", async () => 
   const results = await Promise.allSettled([L.advanceOrder(o.orderNo, "confirmed", staff), L.advanceOrder(o.orderNo, "confirmed", staff)]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal(((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason as { status: number }).status, 409);
+  /* کلیک دوم بعد از اولی (صفحه‌ی کهنه): همان ۴۰۹، نه «از تأیید شد به تأیید شد مجاز نیست» */
+  const late = await fail(L.advanceOrder(o.orderNo, "confirmed", staff));
+  assert.equal(late?.status, 409);
+  assert.match(late?.message || "", /همین الان/);
 });
 
 test("admin cancel of an online-paid order refunds once (even if cancelled twice at once) and frees the coupon", async () => {
