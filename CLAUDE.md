@@ -8,5 +8,7 @@
   و هر جریان پنل را به `ADMIN_PAGES` در `tests/e2e/admin.e2e.ts` اضافه کن.
 - منطق پنل در `lib/admin/*` (تست‌پذیر روی Mongo واقعی)، routeها نازک با `lib/admin/http.ts`، رابط با کیت
   `components/admin/ui/` (Sheet، DataList، Field، …). کامپوننت تازه برای چیزی که کیت دارد نساز.
+- منطق فروش در `lib/sales/*`، routeهای مشتری نازک با `lib/sales/http.ts` (`customerRoute`/`publicRoute`).
+  پرداخت فقط با verify سمت سرور؛ مبلغ فقط از `priceCart`؛ کیف پول فقط با `creditWallet`/`debitWallet`.
 - دیتابیس را در تست mock نکن؛ `tests/helpers/db.ts` یک MongoDB واقعیِ درون‌حافظه‌ای می‌دهد.
 - هیچ مقدار واقعیِ کلید/رمز در گیت نگذار؛ `.env.example` فقط نام متغیرهاست.

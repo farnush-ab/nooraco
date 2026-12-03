@@ -57,16 +57,21 @@ app/
     login/          ← ورود با موبایل و کد پیامکی
   admin/            ← پنل مدیریت (بیرون از (site)؛ گارد سمت سرور در layout.tsx؛ بخش فعال در ?s=)
     admin.css       ← CSSِ .adm- (منتقل از پرودید، بازرنگ‌شده با ink) + کیت رابط
-  api/              ← auth/*، catalog، media/[kind]/[file] (سرو عکس)، admin/* (همه‌ی بخش‌های پنل)
+  api/              ← auth/*، catalog، media/[kind]/[file] (سرو عکس)، admin/* (همه‌ی بخش‌های پنل)،
+                      و فروش مشتری: orders، payments/*، wallet، coupons، shipping، me، part-requests، media/upload
 components/admin/   ← AdminShell، sections.ts (فهرست بخش‌ها)، یک View برای هر بخش
   ui/               ← کیت رابط پنل: Sheet، ConfirmDialog، Field، Button، Toggle، DataList،
                       ImageInput، toast، useFocusTrap، useAdminAction
 lib/                ← mongodb، auth، otp، sms، roles، admin-auth، catalog-server، seed، text، csv، media…
+lib/sales/          ← موتور فروش (تست‌پذیر، روی Mongo واقعی): pricing (تنها منبع مبلغ)، shipping، orders،
+                      payments، lifecycle، coupon(-server)، wallet(-server)، requests، profile، address، http
+lib/aqayepardakht.ts، zarinpal.ts، gateway.ts، payment-log.ts ← کلاینت درگاه‌ها (منتقل از پرودید)
 lib/admin/          ← منطق هر بخش پنل (تست‌پذیر، روی Mongo واقعی): catalog-meta، products،
                       products-csv، content، settings، team، http (کمک‌کار routeها)، common
-models/             ← User، Otp، OtpLog، Settings، Category، Brand، Machine، Product، Post، Faq، Counter
+models/             ← User، Otp، OtpLog، Settings، Category، Brand، Machine، Product، Post، Faq، Counter،
+                      Order، Coupon، CouponRedemption، Wallet (WalletTxn، WalletTopup)، PartRequest
 uploads/<kind>/     ← عکس‌های آپلودی (در گیت نیست؛ روی سرور volume)
-tests/              ← تست‌های سرور + e2e/ (harness، smoke = سایت، admin = پنل، run)
+tests/              ← تست‌های سرور (+ helpers/mock-gateway = درگاه ساختگی) + e2e/ (harness، smoke = سایت، admin = پنل، run)
 components/
   Navbar / Hero / Ticker / Manifesto / Bento / Chapters /
   Products / Brands / Stats / Journal / Faq / Contact / Footer
@@ -121,7 +126,9 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
   می‌کند و هر bundle نسخه‌ی خودش از متغیرهای ماژول را دارد.
 - محصولات (ممکن است هزاران تا باشند) در state پنل نیستند؛ از `/api/admin/products` با جستجو و
   صفحه‌بندی می‌آیند. دسته/برند/مدل چرخ/محتوا/تیم در `/api/admin/state` اند (بسته به نقش).
-- عکس‌ها در `uploads/<products|categories|brands|posts>/` و از `/api/media/<kind>/<file>` سرو می‌شوند؛
+- روش‌های ارسال (`shipping`) و تنظیمات کیف پول (`wallet`) در سند تنظیمات‌اند؛ تا از پنل (برنامه‌ی ۳ب)
+  ذخیره نشده‌اند، پیش‌فرض‌های `lib/sales/shipping.ts` و `lib/sales/wallet.ts` به کار می‌روند.
+- عکس‌ها در `uploads/<products|categories|brands|posts|requests>/` و از `/api/media/<kind>/<file>` سرو می‌شوند؛
   عکسی که از محصول/دسته/برند/مطلب برداشته یا حذف شود از دیسک هم پاک می‌شود.
 - مجله، سؤالات متداول و آمار صفحه‌ی اصلی در دیتابیس‌اند و در `/api/catalog` (کلید `content`) هستند؛
   ولی لندینگ هنوز داده‌ی ثابتِ داخل کامپوننت‌ها را نشان می‌دهد — اتصالش در برنامه‌ی ۴ است.
@@ -152,6 +159,28 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
 - **افزودن صفحه‌ی مشتری:** زیر `app/(site)/`. هر صفحه‌ی جدید را به `PAGES` در
   `tests/e2e/smoke.e2e.ts` اضافه کن.
 - **وردمارک شیشه‌ای:** کلاس `.hero-glass` در `globals.css`.
+
+## ۵.۱) فروش (سفارش، پرداخت، کیف پول)
+
+موتور فروش در `lib/sales/` است و APIهای مشتری در `app/api/`؛ صفحه‌های مشتری در برنامه‌ی ۴ و صفحه‌های
+پنل فروش در برنامه‌ی ۳ب ساخته می‌شوند.
+
+- **جریان سفارش:** ورود لازم است → `POST /api/orders` (سبد، آدرس یا `savedAddressId`، روش ارسال، روش
+  پرداخت، کد تخفیف، کیف پول) → اگر آنلاین: `POST /api/payments/start { orderNo }` → درگاه →
+  `/api/payments/aqayepardakht/callback` → ریدایرکت به `/account/orders/<no>?pay=ok|pending|failed&t=…`.
+  لینک پیامک با `?t=viewToken` بدون ورود هم سفارش را نشان می‌دهد؛ برای بقیه ۴۰۴ است.
+- **مبلغ:** فقط `priceCart` در `lib/sales/pricing.ts`. تخفیف عمده و کد تخفیف جمع نمی‌شوند، **بزرگ‌تر**
+  اعمال می‌شود (تساوی → عمده) و هیچ‌کدام روی هزینه‌ی ارسال نیست. ارسال رایگان از آستانه، بعد از تخفیف.
+- **ارسال:** پیک تهران (فقط تهران، پرداخت در محل)، پست پیشتاز، تیپاکس، تحویل حضوری (بدون آدرس، پرداخت
+  در محل). هزینه‌ی ثابت هر روش موقع خرید جزو مبلغ است.
+- **وضعیت‌ها:** در انتظار ← تأیید ← بسته‌بندی ← ارسال (کد رهگیری لازم، جز تحویل حضوری) ← تحویل؛ لغو از
+  هر جا جز تحویل. سفارش غیر از پرداخت در محل تا پرداخت نشده جلو نمی‌رود. منطقش در `lifecycle.ts`.
+- **درگاه:** آقای پرداخت اصلی، زرین‌پال پشتیبان (`lib/gateway.ts`). حالت آزمایشی با
+  `AQAYEPARDAKHT_SANDBOX=1`؛ در production فقط با پرچم دوم. تست‌ها با `tests/helpers/mock-gateway.ts`.
+- **کیف پول:** شارژ آنلاین، پرداخت سفارش، برگشت وجه لغو، اعتبار هدیه بعد از تحویل
+  (`wallet.cashbackPercent`). دفتر `WalletTxn` هیچ‌وقت ویرایش/حذف نمی‌شود.
+- **پیامک:** هر پیامک پترن خودش را در `IPPANEL_PATTERN_<نام>` دارد (فهرست در `.env.example`)؛ پترن
+  خالی یعنی آن پیامک فرستاده نمی‌شود. شکست پیامک هیچ‌وقت سفارش یا پرداخت را خراب نمی‌کند (`notify`).
 
 ## ۶) هرگز دست نزن (Never touch)
 
@@ -188,7 +217,16 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
 16. **id محصول به کد قطعه بسته نیست** — از کد ساخته می‌شود ولی بعد از ویرایش کد عوض نمی‌شود، و
     تکرارش با پسوند حل می‌شود. هیچ‌جا فرض نکن `id === sku.toLowerCase()`.
 17. **مبلغ‌ها اعشار ندارند** — `money()` «۲۵۰.۰۰۰» را ۲۵۰ هزار می‌خواند و «12.5» را رد می‌کند.
-15. **هرگز به ریپوی پرودید (`farnush-ab/prodid`) push نکن** — فقط مرجعِ خواندنی است.
+18. **هرگز به ریپوی پرودید (`farnush-ab/prodid`) push نکن** — فقط مرجعِ خواندنی است.
+19. **مبلغ سفارش فقط از `priceCart`** (`lib/sales/pricing.ts`) با قیمت‌های زنده‌ی Mongo — هیچ مبلغی که
+    مرورگر می‌فرستد (`price`، `total`، `discount`، `shippingFee`) خوانده نمی‌شود.
+20. **«پرداخت شد» فقط با verify سمت سرور** (`lib/sales/payments.ts`) و با مبلغی که هنگام ساخت تراکنش در
+    `payAttempts` ذخیره شده؛ هر تغییر وضعیت پرداخت شرطی/اتمی است و «پرداخت‌شده» برنمی‌گردد. پارامترهای
+    بازگشت درگاه فقط برای پیدا کردن تراکنش‌اند و مقصد ریدایرکت از آن‌ها ساخته نمی‌شود.
+21. **موجودی کیف پول فقط با `creditWallet`/`debitWallet`** (`$inc` اتمی، برداشت شرطی، ردیف دفتر،
+    کلید `dedupe`). هیچ‌جا `walletBalance` را مستقیم ست نکن.
+22. **`models/*` مقدار از `lib/sales/{coupon,wallet}.ts` import می‌کنند، نه برعکس** — این فایل‌ها از
+    `store-settings.ts` به مرورگر می‌رسند؛ import مقدار از یک model، mongoose را وارد bundle مرورگر می‌کند.
 
 ## ۷) نکته‌ها برای AI بعدی (gotchas)
 
@@ -200,6 +238,8 @@ E2E_ONLY="s=products" npm run test:e2e # فقط صفحه‌هایی که مسی�
 - **`prefers-reduced-motion`** همه‌جا رعایت شده (زوم/parallax/tilt خاموش می‌شود).
 - **سبک نگه‌دار:** `HeroScene` (three.js) فقط به‌صورت lazy و وقتی عکس/ویدیو نباشد mount می‌شود.
 - در تست مرورگر از `waitUntil: "domcontentloaded"` استفاده کن، نه `networkidle`.
+- routeهای مشتری نشست را از `sessionSource` در `lib/sales/http.ts` می‌گیرند؛ تست‌ها همان را عوض
+  می‌کنند (چون `getServerSession` بیرون از درخواست واقعی Next خطا می‌دهد) و handler را مستقیم صدا می‌زنند.
 - در محیط ابری Google Fonts مسدود است؛ خطای `ERR_TUNNEL_CONNECTION_FAILED` آن در e2e نادیده
   گرفته می‌شود و باگِ صفحه نیست.
 
