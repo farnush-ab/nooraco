@@ -44,6 +44,25 @@ test("every customer route needs a session", async () => {
   assert.equal(responses[2].status, 404);
 });
 
+test("account, wallet, request and upload routes need a session too", async () => {
+  as(null);
+  const routes = [
+    (await import("../app/api/me/route")).GET(),
+    (await import("../app/api/me/route")).PATCH(json({ name: "x" })),
+    (await import("../app/api/me/addresses/route")).GET(),
+    (await import("../app/api/me/addresses/route")).POST(json({})),
+    (await import("../app/api/me/addresses/route")).DELETE(get("http://shop.test/x?id=a")),
+    (await import("../app/api/me/wholesale/route")).POST(json({})),
+    (await import("../app/api/wallet/route")).GET(),
+    (await import("../app/api/wallet/topup/route")).POST(json({ amount: 100000 })),
+    (await import("../app/api/part-requests/route")).GET(),
+    (await import("../app/api/part-requests/route")).POST(json({})),
+    (await import("../app/api/media/upload/route")).POST(new Request("http://shop.test/x", { method: "POST", body: new FormData() })),
+    (await import("../app/api/payments/start/route")).POST(json({ orderNo: "N100001" })),
+  ];
+  for (const r of await Promise.all(routes)) assert.equal(r.status, 401);
+});
+
 test("a blocked account gets 403; a broken body gets 400", async () => {
   const blocked = await makeCustomer({ blocked: true });
   as(blocked.id);

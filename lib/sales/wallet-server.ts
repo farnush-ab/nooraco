@@ -473,3 +473,23 @@ export async function walletReconcile(phone: string) {
   const ledger = agg?.sum || 0;
   return { balance: user.walletBalance || 0, ledger, ok: ledger === (user.walletBalance || 0) };
 }
+
+/* ---------- بررسی دوباره‌ی شارژ از سمت مشتری ---------- */
+
+const TOPUP_RECHECK_MS = 10_000;
+const topupCheckedAt = new Map<string, number>();
+
+/** «بررسی دوباره»: وضعیت شارژی که بازگشتش گم شده را از خود درگاه می‌پرسد (فقط صاحب حساب) */
+export async function recheckTopup(user: { id: string }, rawInvoiceId: string) {
+  const invoiceId = String(rawInvoiceId || "").trim().slice(0, 40);
+  await dbConnect();
+  const t = await WalletTopup.findOne({ invoiceId, userId: user.id });
+  if (!t) throw new WalletError("درخواست شارژ پیدا نشد", 404);
+  if (t.status === "paid") return { paid: true, pending: false, amount: t.amount };
+  if (!t.transid) throw new WalletError("این درخواست هیچ‌وقت به درگاه نرسیده است", 400);
+  if (Date.now() - (topupCheckedAt.get(invoiceId) || 0) < TOPUP_RECHECK_MS) throw new WalletError("چند ثانیه بعد دوباره بررسی کنید", 429);
+  if (topupCheckedAt.size > 5000) topupCheckedAt.clear();
+  topupCheckedAt.set(invoiceId, Date.now());
+  const r = await finalizeTopup({ transid: t.transid, status: "1", force: true });
+  return { paid: r.paid, pending: r.pending, amount: r.topup.amount };
+}
