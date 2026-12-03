@@ -90,7 +90,7 @@ export async function ensureUserByPhone(rawPhone: string) {
     {
       $setOnInsert: { phone, role: "customer" },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: "after" }
   );
 }
 
@@ -145,7 +145,7 @@ export async function creditWallet(input: MoveInput) {
     const prev = await WalletTxn.findOne({ dedupe: input.dedupe });
     if (prev) return { txn: toPublicTxn(prev), balance: prev.balanceAfter, duplicate: true as const };
   }
-  const user = await User.findOneAndUpdate({ _id: input.userId }, { $inc: { walletBalance: amount } }, { new: true });
+  const user = await User.findOneAndUpdate({ _id: input.userId }, { $inc: { walletBalance: amount } }, { returnDocument: "after" });
   if (!user) throw new WalletError("حساب کاربر پیدا نشد", 404);
   let txn;
   try {
@@ -176,7 +176,7 @@ export async function debitWallet(input: MoveInput) {
   const user = await User.findOneAndUpdate(
     { _id: input.userId, walletBalance: { $gte: amount } },
     { $inc: { walletBalance: -amount } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!user) {
     const exists = await User.exists({ _id: input.userId });

@@ -403,3 +403,20 @@ fieldset.adm-field { border: 0; padding: 0; margin: 0; }
 .adm-team-count { margin-top: 10px; }
 .adm-table tr.clickable:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: -2px; }
 .adm-table tr.clickable:focus-visible td { background: rgba(23, 71, 107, 0.06); }
+
+/* سفارش */
+.adm-order-block { margin-top: 20px; }
+.adm-order-block p { font-size: 0.88rem; line-height: 1.9; }
+.adm-lines { border: 1px solid var(--adm-line); border-radius: 12px; overflow: hidden; }
+.adm-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; font-size: 0.86rem; }
+.adm-lines li + li { border-top: 1px solid var(--adm-line); }
+.adm-lines-qty { color: var(--adm-ink-2); font-size: 0.8rem; white-space: nowrap; }
+.adm-sum { margin-top: 12px; display: grid; gap: 6px; font-size: 0.86rem; }
+.adm-sum > div { display: flex; justify-content: space-between; gap: 12px; }
+.adm-sum dt { color: var(--adm-ink-2); }
+.adm-sum .total { font-weight: 700; border-top: 1px solid var(--adm-line); padding-top: 6px; }
+.adm-sum .total dt { color: var(--adm-ink); }
+@media (max-width: 767.98px) {
+  .adm-lines li { grid-template-columns: 1fr auto; }
+  .adm-lines-qty { grid-column: 1; }
+}

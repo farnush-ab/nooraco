@@ -89,7 +89,7 @@ async function markPaid(orderNo: string, note: string, actor: Actor): Promise<vo
   const doc = await Order.findOneAndUpdate(
     { orderNo, paymentStatus: { $ne: "paid" }, status: { $ne: "cancelled" } },
     { $set: { paymentStatus: "paid", payRef: `دستی: ${ref}`, payVerifiedAt: new Date() } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!doc) {
     const cur = await Order.findOne({ orderNo }).lean();

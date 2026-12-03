@@ -95,7 +95,7 @@ export async function advanceOrder(
   const updated = await Order.findOneAndUpdate(
     { _id: doc._id, status: from },
     { $set: set, $push: { statusHistory: { status: to, at: new Date(), by: by(actor) } } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw bad("وضعیت سفارش همین الان عوض شد؛ صفحه را تازه کنید", 409);
 
@@ -121,7 +121,7 @@ export async function setTracking(orderNo: string, trackingCode: string, carrier
   const updated = await Order.findOneAndUpdate(
     { _id: doc._id, status: "shipped" },
     { $set: { trackingCode: code, carrier: cleanCode(carrier, 40, "نام شرکت حمل") || doc.carrier || doc.shippingMethod.label } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw bad("وضعیت سفارش همین الان عوض شد؛ صفحه را تازه کنید", 409);
   return toPublicOrder(updated);
@@ -136,7 +136,7 @@ export async function adminCancelOrder(orderNo: string, actor: Actor, opts: { re
   const doc = await Order.findOneAndUpdate(
     { orderNo: String(orderNo || ""), status: { $nin: ["cancelled", "delivered"] } },
     { $set: { status: "cancelled" }, $push: { statusHistory: { status: "cancelled", at: new Date(), by: by(actor) } } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!doc) {
     await loadOrFail(orderNo);

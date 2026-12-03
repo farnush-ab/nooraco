@@ -8,6 +8,28 @@ import { expectNoHorizontalScroll, inViewport, sessionFor, type Check, type Page
 
 const owner = () => sessionFor("owner", "09120004444");
 
+/* ---------- داده‌ی فروش برای بخش‌های فروش (در همان دیتابیس سرورِ تست) ---------- */
+
+/** سفارش‌های تست برای هر عرض: یکی آنلاینِ پرداخت‌نشده با آدرس، یکی حضوری با پرداخت در محل */
+export const salesFixture: Record<number, { online: string; pickup: string; customerPhone: string }> = {};
+
+export async function seedSales(width: number) {
+  process.env.AQAYEPARDAKHT_SANDBOX = "1";
+  await (await import("../../lib/mongodb")).dbConnect();
+  await (await import("../../lib/seed")).ensureSeeded();
+  const { seedSalesProducts, setSettings, ADDRESS } = await import("../helpers/sales");
+  const { createOrder } = await import("../../lib/sales/orders");
+  const { User } = await import("../../models/User");
+  await seedSalesProducts();
+  await setSettings({ "features.onlinePay": true });
+  const phone = width === 390 ? "09135550390" : "09135551280";
+  const u = await User.findOneAndUpdate({ phone }, { $set: { name: `خریدار ${width}` } }, { upsert: true, returnDocument: "after" });
+  const user = { id: String(u._id), phone };
+  const online = await createOrder({ lines: [{ productId: "t-belt", qty: 2 }], address: ADDRESS, shippingMethod: "post", pay: "online" }, user);
+  const pickup = await createOrder({ lines: [{ productId: "t-belt", qty: 1 }], shippingMethod: "pickup", pay: "cod" }, user);
+  salesFixture[width] = { online: online.orderNo, pickup: pickup.orderNo, customerPhone: phone };
+}
+
 /** منتظر بارگذاری پنل؛ عنوان نوار بالا را برمی‌گرداند */
 export async function panelTitle(page: Page): Promise<string> {
   await page.locator(".adm-topbar-title").waitFor({ timeout: 30_000 });
@@ -243,6 +265,46 @@ const securityCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+/** یک دکمه‌ی پایین Sheet یا داخل آن */
+const sheetButton = (page: Page, name: string | RegExp) => page.getByRole("dialog").getByRole("button", { name, exact: typeof name === "string" });
+
+const ordersCheck: Check = async (page, width) => {
+  const label = `/admin?s=orders@${width}`;
+  const fx = salesFixture[width];
+  assert.equal(await panelTitle(page), "سفارش‌ها", label);
+  await page.getByLabel("جستجوی سفارش").fill(fx.customerPhone);
+  await visible(page, fx.online).waitFor();
+  await expectNoHorizontalScroll(page, `${label} list`);
+
+  /* آنلاینِ پرداخت‌نشده: اول «پرداخت شد»، بعد تأیید ← بسته‌بندی ← ارسال با کد رهگیری */
+  await visible(page, fx.online).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("اقلام").waitFor();
+  await expectNoHorizontalScroll(page, `${label} sheet`);
+  await sheetButton(page, "ثبت «پرداخت شد»").click();
+  await page.getByLabel("روش یا توضیح").fill("کارت به کارت");
+  await page.getByRole("dialog").last().getByRole("button", { name: "پرداخت شد", exact: true }).click();
+  await expectToast(page, "پرداخت ثبت شد");
+  await sheetButton(page, "تأیید شد").click();
+  await expectToast(page, /تأیید شد/);
+  await sheetButton(page, "در حال بسته‌بندی").click();
+  await expectToast(page, /بسته‌بندی/);
+  await sheetButton(page, "ارسال شد").click();
+  await expectToast(page, "کد رهگیری مرسوله را وارد کنید");
+  await page.getByLabel("کد رهگیری مرسوله").fill(`PT-${width}`);
+  await sheetButton(page, "ارسال شد").click();
+  await expectToast(page, /ارسال شد/);
+  await dialog.getByText(`PT-${width}`).first().waitFor();
+  await page.keyboard.press("Escape");
+
+  /* حضوری با پرداخت در محل: لغو */
+  await visible(page, fx.pickup).click();
+  await sheetButton(page, "لغو سفارش").click();
+  await page.getByRole("dialog").last().getByRole("button", { name: "لغو سفارش", exact: true }).click();
+  await expectToast(page, "سفارش لغو شد");
+  await expectNoHorizontalScroll(page, label);
+};
+
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
@@ -327,4 +389,5 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=settings", session: owner, check: settingsCheck },
   { path: "/admin?s=security", session: owner, check: securityCheck },
   { path: "/admin?s=team", session: owner, check: teamCheck },
+  { path: "/admin?s=orders", session: owner, setup: seedSales, check: ordersCheck, ignoreConsole: [/status of 400/] },
 ];

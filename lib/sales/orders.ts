@@ -105,7 +105,7 @@ export function toPublicOrder(doc: OrderDocument, opts?: { token?: boolean }): P
 }
 
 async function nextOrderNo(): Promise<string> {
-  const c = await Counter.findOneAndUpdate({ key: "order" }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  const c = await Counter.findOneAndUpdate({ key: "order" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
   return `N${100000 + c.seq}`;
 }
 
@@ -345,7 +345,7 @@ export async function cancelOrderByCustomer(orderNo: string, user: OrderUser): P
       $or: [{ paymentStatus: { $ne: "paid" } }, { paymentMethod: "wallet" }],
     },
     { $set: { status: "cancelled" }, $push: { statusHistory: { status: "cancelled", at: new Date(), by: "customer" } } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!doc) {
     const cur = await Order.findOne({ orderNo: String(orderNo || ""), userId: user.id }).lean();

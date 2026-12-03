@@ -23,6 +23,8 @@ export interface PageCase {
   check?: Check;
   /** خطاهای کنسولی که این صفحه عمداً می‌سازد (مثلاً درخواستِ قطع‌شده) */
   ignoreConsole?: RegExp[];
+  /** پیش از باز شدن صفحه، برای هر عرض: داده‌ی لازم را در همان دیتابیس می‌سازد */
+  setup?: (width: number) => Promise<void>;
 }
 
 /* خطاهای شبکه‌ی بیرونی در محیط بسته (مثلاً Google Fonts) خطای صفحه نیستند */
@@ -119,6 +121,7 @@ export async function runAll(allPages: PageCase[]) {
       for (const width of WIDTHS) {
         const label = `${pc.path}@${width}`;
         const context: BrowserContext = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+        if (pc.setup) await pc.setup(width);
         if (pc.session) {
           await context.addCookies([{ name: "next-auth.session-token", value: await pc.session(), url: base }]);
         }

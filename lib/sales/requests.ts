@@ -115,7 +115,7 @@ export async function createPartRequest(c: Customer, raw: unknown): Promise<Publ
   if (open >= MAX_OPEN_PART_REQUESTS) throw bad("درخواست‌های قبلی‌تان هنوز در حال بررسی‌اند؛ بعد از پاسخ، درخواست تازه بدهید");
   const today = await PartRequest.countDocuments({ userId: c.id, createdAt: { $gte: new Date(Date.now() - 86_400_000) } });
   if (today >= MAX_PART_REQUESTS_PER_DAY) throw bad("امروز درخواست زیادی ثبت کرده‌اید؛ فردا دوباره تلاش کنید", 429);
-  const counter = await Counter.findOneAndUpdate({ key: "part-request" }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  const counter = await Counter.findOneAndUpdate({ key: "part-request" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
   const doc = await PartRequest.create({
     no: `R${100000 + counter.seq}`,
     userId: c.id,
@@ -141,7 +141,7 @@ export async function answerPartRequest(no: string, rawAnswer: unknown, actor: A
   const doc = await PartRequest.findOneAndUpdate(
     { no: String(no || "") },
     { $set: { status: "answered", answer, answeredBy: actor.name || actor.phone, answeredAt: new Date() } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!doc) throw bad("درخواست پیدا نشد", 404);
   const base = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
@@ -154,7 +154,7 @@ export async function closePartRequest(no: string, actor: Actor): Promise<Public
   const doc = await PartRequest.findOneAndUpdate(
     { no: String(no || "") },
     { $set: { status: "closed", answeredBy: actor.name || actor.phone } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!doc) throw bad("درخواست پیدا نشد", 404);
   return toPublic(doc);

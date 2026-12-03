@@ -102,7 +102,7 @@ export async function updateCoupon(rawCode: string, raw: unknown): Promise<Coupo
   const data = parseCouponInput({ ...cur, expiresAt: cur.expiresAt ? cur.expiresAt.slice(0, 10) : "", ...asInput(raw), code });
   /* تاریخ دست‌نخورده نباید با گرد شدن به پایان روز عوض شود */
   if (!("expiresAt" in asInput(raw))) data.expiresAt = doc.expiresAt;
-  const updated = await Coupon.findOneAndUpdate({ code }, { $set: data }, { new: true });
+  const updated = await Coupon.findOneAndUpdate({ code }, { $set: data }, { returnDocument: "after" });
   return toCouponRecord(updated!);
 }
 

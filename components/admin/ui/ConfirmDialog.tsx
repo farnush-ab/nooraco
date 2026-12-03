@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Sheet } from "./Sheet";
 import { Button } from "./Button";
 
@@ -12,6 +13,7 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -21,6 +23,8 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** فیلد یا گزینه‌ی اضافه زیر پیام (مثلاً «پول برگردد؟») */
+  children?: ReactNode;
 }) {
   return (
     <Sheet
@@ -38,7 +42,8 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="adm-confirm-text">{message}</p>
+      {message ? <p className="adm-confirm-text">{message}</p> : null}
+      {children}
     </Sheet>
   );
 }
