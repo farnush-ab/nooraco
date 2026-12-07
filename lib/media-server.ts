@@ -1,6 +1,7 @@
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
+import { del as blobDel, get as blobGet, put as blobPut } from "@vercel/blob";
 import { AdminError } from "@/lib/admin-error";
 import { MEDIA_MAX_BYTES, isMediaKind, isMediaUrl, type MediaKind } from "@/lib/media";
 
@@ -8,6 +9,11 @@ export { isMediaUrl };
 
 const FILE_RE = /^[0-9]+-[a-f0-9]{12}\.(jpg|png|webp)$/;
 const TYPE_BY_EXT: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** روی ورسل دیسک ماندگار نیست: اگر Blob وصل باشد عکس‌ها آنجا (خصوصی) می‌روند؛ آدرس‌ها همان /api/media/… می‌مانند */
+export function usesBlob(): boolean {
+  return Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+}
 
 export function mediaRoot(): string {
   return process.env.UPLOAD_ROOT || path.join(process.cwd(), "uploads");
@@ -29,18 +35,32 @@ export async function saveMedia(kind: MediaKind, file: File): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer());
   const ext = sniff(buf);
   if (!ext) throw new AdminError("فقط عکس JPEG، PNG یا WebP مجاز است", 400);
-  const dir = path.join(mediaRoot(), kind);
-  await mkdir(dir, { recursive: true });
   const name = `${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
-  await writeFile(path.join(dir, name), buf);
+  if (usesBlob()) {
+    await blobPut(`${kind}/${name}`, Buffer.from(buf), {
+      access: "private",
+      addRandomSuffix: false,
+      contentType: TYPE_BY_EXT[ext],
+    });
+  } else {
+    const dir = path.join(mediaRoot(), kind);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, name), buf);
+  }
   return `/api/media/${kind}/${name}`;
 }
 
 export async function readMedia(kind: string, file: string): Promise<{ body: Buffer; type: string } | null> {
   if (!isMediaKind(kind) || !FILE_RE.test(file)) return null;
+  const type = TYPE_BY_EXT[file.split(".").pop() as string];
   try {
+    if (usesBlob()) {
+      const got = await blobGet(`${kind}/${file}`, { access: "private" });
+      if (!got || got.statusCode !== 200) return null;
+      return { body: Buffer.from(await new Response(got.stream).arrayBuffer()), type };
+    }
     const body = await readFile(path.join(mediaRoot(), kind, file));
-    return { body, type: TYPE_BY_EXT[file.split(".").pop() as string] };
+    return { body, type };
   } catch {
     return null;
   }
@@ -50,7 +70,8 @@ export async function deleteMedia(url: string): Promise<void> {
   if (!isMediaUrl(url)) return;
   const [, , , kind, file] = url.split("/");
   try {
-    await unlink(path.join(mediaRoot(), kind, file));
+    if (usesBlob()) await blobDel(`${kind}/${file}`);
+    else await unlink(path.join(mediaRoot(), kind, file));
   } catch {
     /* already gone */
   }
