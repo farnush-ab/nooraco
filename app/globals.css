@@ -33,7 +33,7 @@ html, body {
 }
 html { scroll-behavior: smooth; }
 
-::selection { background: #102b42; color: #f2ede4; }
+::selection { background: #7b1e2e; color: #f2ede4; }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

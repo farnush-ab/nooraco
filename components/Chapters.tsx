@@ -177,11 +177,11 @@ export default function Chapters() {
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-3 text-xs text-ink-900/60">
-              <span>۰۳ · چرخ‌ها</span>
+              <span><span className="text-wine">۰۳</span> · چرخ‌ها</span>
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              بر اساس <span className="text-ink-800">چرخِ شما</span>
+              بر اساس <span className="text-wine">چرخِ شما</span>
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-900/70 leading-7">

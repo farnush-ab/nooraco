@@ -105,11 +105,11 @@ export default function Bento({ categories, total }: { categories?: BentoCategor
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-3 text-xs text-ink-900/60">
-              <span>۰۲ · دسته‌بندی</span>
+              <span><span className="text-wine">۰۲</span> · دسته‌بندی</span>
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              هرچه برای دوخت <span className="text-ink-800">لازم دارید</span>
+              هرچه برای دوخت <span className="text-wine">لازم دارید</span>
             </h2>
           </div>
           <a

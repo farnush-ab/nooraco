@@ -195,11 +195,11 @@ export default function Products({ items }: { items?: FeaturedProduct[] } = {}) 
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-3 text-xs text-ink-900/60">
-              <span>۰۴ · پیشنهاد ما</span>
+              <span><span className="text-wine">۰۴</span> · پیشنهاد ما</span>
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              انتخاب‌های <span className="text-ink-800">نوراکو</span>
+              انتخاب‌های <span className="text-wine">نوراکو</span>
             </h2>
           </div>
           <a href="/shop" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
@@ -226,7 +226,7 @@ export default function Products({ items }: { items?: FeaturedProduct[] } = {}) 
                   <div className="relative flex items-start justify-between p-4 sm:p-5" style={{ transform: "translateZ(30px)" }}>
                     <div className="flex flex-col gap-1">
                       <span className="kicker">{p.brand}</span>
-                      {p.tag ? <span className="text-xs text-ink-800">{p.tag}</span> : null}
+                      {p.tag ? <span className="text-xs text-wine">{p.tag}</span> : null}
                     </div>
                     <span
                       aria-hidden

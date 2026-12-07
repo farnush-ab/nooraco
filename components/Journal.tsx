@@ -45,11 +45,11 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-3 text-xs text-ink-900/60">
-              <span>۰۶ · خواندنی</span>
+              <span><span className="text-wine">۰۶</span> · خواندنی</span>
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              مجله‌ی <span className="text-ink-800">نوراکو</span>
+              مجله‌ی <span className="text-wine">نوراکو</span>
             </h2>
           </div>
           <a href="/journal" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">

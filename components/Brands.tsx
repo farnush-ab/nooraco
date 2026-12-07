@@ -38,11 +38,11 @@ export default function Brands({ items }: { items?: BrandItem[] } = {}) {
     <section id="brands" className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
         <div className="flex items-center gap-3 text-xs text-ink-900/60">
-          <span>۰۵ · برندها</span>
+          <span><span className="text-wine">۰۵</span> · برندها</span>
           <span className="h-px w-8 bg-line" />
         </div>
         <h2 className="display mt-4 max-w-4xl text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-          برندهای <span className="text-ink-800">خودِ نوراکو</span>
+          برندهای <span className="text-wine">خودِ نوراکو</span>
         </h2>
 
         <div className="mt-10 grid gap-4 lg:grid-cols-2 lg:gap-5">
