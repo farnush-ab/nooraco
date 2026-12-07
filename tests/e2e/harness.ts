@@ -93,6 +93,7 @@ export async function runAll(allPages: PageCase[]) {
     env: {
       ...process.env,
       MONGODB_URI: db.uri,
+      SKIP_CATALOG_IMPORTS: "1",
       NEXTAUTH_SECRET: SECRET,
       NEXTAUTH_URL: base,
       IPPANEL_API_KEY: "",

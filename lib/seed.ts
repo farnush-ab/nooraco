@@ -11,6 +11,7 @@ import { Settings } from "@/models/Settings";
 import { User } from "@/models/User";
 
 import { globalSingleton } from "@/lib/global-store";
+import { runCatalogImports } from "@/lib/catalog-import";
 
 /* روی globalThis تا دو bundle هم‌زمان seed نکنند (E11000 در اولین بالا آمدن) */
 const state = globalSingleton("seed", () => ({ seeding: null as Promise<void> | null }));
@@ -59,6 +60,7 @@ async function seedOnce() {
       }
     }
   }
+  if (process.env.SKIP_CATALOG_IMPORTS !== "1") await runCatalogImports();
 }
 
 /** یک‌بار در هر پروسه: کالکشن‌های خالی را از داده‌ی لندینگ پر می‌کند و ADMIN_PHONES را مالک می‌کند. */
