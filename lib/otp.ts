@@ -61,6 +61,20 @@ export async function logOtp(phone: string, result: OtpLogResult, attempts = 1) 
   }
 }
 
+/**
+ * ورود مدیر وقتی پنل پیامک هنوز تنظیم نیست (مثلاً نسخه‌ی موقت روی ورسل): فقط برای شماره‌های
+ * ADMIN_PHONES و فقط اگر OWNER_LOGIN_CODE شش رقم باشد. همان محدودیت‌های ارسال و حدس اعمال می‌شود.
+ */
+function ownerFallbackCode(phone: string): string | null {
+  const code = (process.env.OWNER_LOGIN_CODE || "").trim();
+  if (!/^\d{6}$/.test(code)) return null;
+  const owners = (process.env.ADMIN_PHONES || "")
+    .split(/[,\s،]+/)
+    .map((p) => normalizePhone(p))
+    .filter(Boolean);
+  return owners.includes(phone) ? code : null;
+}
+
 export type IssueOtpResult = { ok: true; resendIn: number } | { ok: false; status: number; error: string; wait?: number };
 
 /** درخواست کد ورود: اعتبارسنجی شماره، مسدودی، محدودیت ارسال، ساخت کد و ارسال پیامک. */
@@ -74,7 +88,8 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
     return { ok: false, status: 503, error: "اتصال به پایگاه داده برقرار نشد" };
   }
 
-  if (!smsAvailable()) return { ok: false, status: 503, error: "سرویس پیامک تنظیم نشده است" };
+  const ownerCode = smsAvailable() ? null : ownerFallbackCode(phone);
+  if (!smsAvailable() && !ownerCode) return { ok: false, status: 503, error: "سرویس پیامک تنظیم نشده است" };
 
   if (await isPhoneBlocked(phone)) {
     await logOtp(phone, "blocked");
@@ -84,7 +99,7 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
   const limits = await getOtpLimits();
   const now = Date.now();
   const existing = await Otp.findOne({ phone });
-  const code = generateOtp();
+  const code = ownerCode ?? generateOtp();
 
   const busy = (): IssueOtpResult => {
     const wait = Math.ceil(limits.resendMs / 1000);
@@ -138,6 +153,7 @@ export async function issueOtp(rawPhone: string): Promise<IssueOtpResult> {
     }
   }
   await logOtp(phone, "ok");
+  if (ownerCode) return { ok: true, resendIn: Math.round(limits.resendMs / 1000) };
 
   try {
     const sent = await sendOtpSms(phone, code, Math.round(limits.ttlMs / 60000));

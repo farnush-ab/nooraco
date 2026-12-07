@@ -187,3 +187,45 @@ test("a too-early resend is refused and logged as throttled, not blocked", async
   assert.ok(await OtpLog.findOne({ phone, result: "throttled" }));
   assert.equal(await OtpLog.countDocuments({ phone, result: "blocked" }), 0);
 });
+
+/* ورود مدیر بدون پنل پیامک: فقط ADMIN_PHONES، فقط با OWNER_LOGIN_CODE، فقط وقتی پیامک تنظیم نیست */
+async function inProductionWithOwnerCode<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = { NODE_ENV: env.NODE_ENV, ADMIN_PHONES: env.ADMIN_PHONES, OWNER_LOGIN_CODE: env.OWNER_LOGIN_CODE };
+  env.NODE_ENV = "production";
+  env.ADMIN_PHONES = "09927000001";
+  env.OWNER_LOGIN_CODE = "482913";
+  try {
+    return await fn();
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete env[k];
+      else env[k] = v;
+    }
+  }
+}
+
+test("without SMS, an ADMIN_PHONES number logs in with OWNER_LOGIN_CODE", async () => {
+  await inProductionWithOwnerCode(async () => {
+    const r = await issueOtp("09927000001");
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(await verifyOtpLogin("09927000001", "111111"), null);
+    const user = await verifyOtpLogin("09927000001", "482913");
+    assert.equal(user?.phone, "09927000001");
+  });
+});
+
+test("without SMS, other numbers still cannot get a code", async () => {
+  await inProductionWithOwnerCode(async () => {
+    const r = await issueOtp("09927000002");
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.equal(r.status, 503);
+  });
+});
+
+test("an OWNER_LOGIN_CODE that is not 6 digits is ignored", async () => {
+  await inProductionWithOwnerCode(async () => {
+    env.OWNER_LOGIN_CODE = "12345";
+    const r = await issueOtp("09927000001");
+    assert.equal(r.ok, false);
+  });
+});

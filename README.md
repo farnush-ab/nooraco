@@ -299,5 +299,6 @@ git pull origin main && docker compose up -d --build
 - دیتابیس: MongoDB Atlas رایگان از Marketplace ورسل؛ `MONGODB_URI` را خود ورسل می‌گذارد. داده‌ی اولیه در اولین درخواست خودکار پر می‌شود.
 - عکس‌ها: Vercel Blob خصوصی (`nooraco-uploads`). وقتی `BLOB_READ_WRITE_TOKEN` یا `BLOB_STORE_ID` هست، `lib/media-server.ts` به‌جای دیسک آنجا می‌نویسد؛ آدرس‌ها همان `/api/media/...` است.
 - متغیرها در Settings → Environment Variables: `NEXTAUTH_URL` (همان آدرس بالا)، `NEXTAUTH_SECRET`، `ADMIN_PHONES`، `PAYMENT_GATEWAY`، `MONGOMS_DISABLE_POSTINSTALL=1`، و برای ورود `IPPANEL_*`.
+- ورود مدیر بدون پیامک: تا وقتی `IPPANEL_*` تنظیم نیست، شماره‌های `ADMIN_PHONES` به‌جای کد پیامکی، کد ثابت ۶ رقمیِ `OWNER_LOGIN_CODE` را می‌زنند (همان سقف ۵ حدس و ۵ درخواست در ساعت). مشتری‌ها بدون پیامک وارد نمی‌شوند. بعد از راه‌افتادن پیامک این متغیر را پاک کنید.
 - Production branch پروژه `main` است؛ این برنچ با redeploy دستی (target=production) بالا رفته. push به برنچ‌های دیگر فقط preview می‌سازد.
 - محدودیت‌ها: vercel.app در ایران ممکن است فیلتر باشد؛ درگاه‌ها و IPPanel ممکن است IP خارجی را رد کنند؛ پلن Hobby غیرتجاری است. فروش واقعی روی سرور خودمان (بالا).
