@@ -59,7 +59,7 @@ export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
                 className={
                   c.phoneLabel
                     ? "hover-line text-xs text-ink-100/80"
-                    : "inline-flex items-center gap-2 rounded-full bg-accent px-6 py-4 text-sm text-ink-50 transition-colors hover:bg-accent-600"
+                    : "inline-flex items-center gap-2 rounded-full bg-ink-50 px-6 py-4 text-sm text-ink-900 transition-colors hover:bg-ink-300"
                 }
               >
                 ارسال درخواست قطعه →

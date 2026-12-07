@@ -8,8 +8,8 @@ const brands = [
     tagline: "قیچی و ابزار دستی",
     en: "Hand & Cutting Tools",
     desc: "خط تخصصی سوزن، قیچی و ابزار برشی. ساخت آلمان و ژاپن، دقت و ماندگاری بی‌رقیب.",
-    palette: "bg-white text-ink-900 ring-1 ring-line",
-    accent: "text-accent",
+    palette: "bg-ink-50 text-ink-900",
+    accent: "text-ink-800",
   },
   {
     name: "STRONG H",
@@ -42,7 +42,7 @@ export default function Brands({ items }: { items?: BrandItem[] } = {}) {
           <span className="h-px w-8 bg-line" />
         </div>
         <h2 className="display mt-4 max-w-4xl text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-          برندهای <span className="text-accent">خودِ نوراکو</span>
+          برندهای <span className="text-ink-800">خودِ نوراکو</span>
         </h2>
 
         <div className="mt-10 grid gap-4 lg:grid-cols-2 lg:gap-5">

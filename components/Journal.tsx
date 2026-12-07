@@ -49,7 +49,7 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              مجله‌ی <span className="text-accent">نوراکو</span>
+              مجله‌ی <span className="text-ink-800">نوراکو</span>
             </h2>
           </div>
           <a href="/journal" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
@@ -81,19 +81,19 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
                 >
                   <defs>
                     <linearGradient id={`jbg-${i}`} x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stopColor={["#e8dfd0", "#efe6d8", "#e2d8c6"][i % 3]} />
-                      <stop offset="1" stopColor={["#d9ccb7", "#e2d6c3", "#d4c6af"][i % 3]} />
+                      <stop offset="0" stopColor={["#102b42", "#17476b", "#3a6a8a"][i % 3]} />
+                      <stop offset="1" stopColor={["#0a1d31", "#102b42", "#102b42"][i % 3]} />
                     </linearGradient>
                   </defs>
                   <rect width="500" height="300" fill={`url(#jbg-${i})`} />
                   {/* pattern */}
-                  <g stroke="#102b42" strokeWidth="0.6" strokeOpacity="0.14" fill="none">
+                  <g stroke="#f2ede4" strokeWidth="0.6" strokeOpacity="0.25" fill="none">
                     {Array.from({ length: 10 }).map((_, k) => (
                       <circle key={k} cx="250" cy="150" r={20 + k * 18} />
                     ))}
                   </g>
                   {/* mark */}
-                  <g transform="translate(200,90)" fill="#b3262d" opacity="0.9">
+                  <g transform="translate(200,90)" fill="#f2ede4" opacity="0.95">
                     <path d="M0 30 H90 V38 H72 C72 60 60 68 45 68 V80 H0 Z" />
                     <rect x="72" y="6" width="4" height="10" rx="1" />
                     <rect x="14" y="6" width="4" height="10" rx="1" />
@@ -102,7 +102,7 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
                     x="250"
                     y="270"
                     textAnchor="middle"
-                    fill="#102b42"
+                    fill="#f2ede4"
                     fontSize="9"
                     letterSpacing="4"
                     opacity="0.6"

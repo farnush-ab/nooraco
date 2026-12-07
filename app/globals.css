@@ -17,7 +17,7 @@
   --font-serif: var(--font-fa);
   --bg: #f2ede4;
   --ink: #102b42;
-  --line: rgba(70, 52, 35, 0.13);
+  --line: rgba(16, 43, 66, 0.10);
 }
 
 * { -webkit-tap-highlight-color: transparent; }
@@ -33,7 +33,7 @@ html, body {
 }
 html { scroll-behavior: smooth; }
 
-::selection { background: #b3262d; color: #faf7f2; }
+::selection { background: #102b42; color: #f2ede4; }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -43,8 +43,8 @@ html { scroll-behavior: smooth; }
 }
 
 .serif { font-family: var(--font-serif); font-weight: 500; }
-/* واژه‌ی تأکیدی تیترها: رنگ قرمز، بدون کج‌نویسی (فارسی ایتالیک ندارد) */
-.italic-serif { color: #b3262d; font-style: normal; }
+/* واژه‌ی تأکیدی تیترها: بدون کج‌نویسی (فارسی ایتالیک ندارد) */
+.italic-serif { font-style: normal; }
 
 .display {
   font-family: var(--font-fa);

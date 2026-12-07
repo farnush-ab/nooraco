@@ -6,7 +6,7 @@ import { IRAN_PROVINCES } from "@/lib/sales/provinces";
 import type { ShippingMethod } from "@/lib/sales/shipping";
 import type { PayMethod, PublicOrder } from "@/lib/sales/order-types";
 import { useQuote } from "./useQuote";
-import { buy, field, primary, select } from "./styles";
+import { field, primary, select } from "./styles";
 import { fa, toman } from "./format";
 
 interface SavedAddress {
@@ -321,7 +321,7 @@ export default function CheckoutForm(props: {
           </p>
         ) : null}
         {props.maintenance ? <p className="mt-3 text-sm text-red-700">فروشگاه موقتاً سفارش نمی‌پذیرد.</p> : null}
-        <button type="submit" className={`${buy} mt-6 w-full`} disabled={busy || props.maintenance || noPay || !quote?.items.length || !!quote?.lineErrors.length || !!quote?.error}>
+        <button type="submit" className={`${primary} mt-6 w-full`} disabled={busy || props.maintenance || noPay || !quote?.items.length || !!quote?.lineErrors.length || !!quote?.error}>
           {busy ? "در حال ثبت…" : coveredByWallet || pay === "cod" ? "ثبت سفارش" : "ثبت و پرداخت"}
         </button>
       </aside>

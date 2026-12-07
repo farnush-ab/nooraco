@@ -130,13 +130,6 @@ export default function Hero() {
         )}
       </div>
 
-      {/* گرم‌کردن تصویر آبی‌خاکستری: نور کهربایی ملایم روی ویدیو/عکس */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-[1] mix-blend-soft-light"
-        style={{ background: "linear-gradient(160deg, rgba(214,160,96,0.55) 0%, rgba(196,120,70,0.35) 55%, rgba(120,60,40,0.3) 100%)" }}
-      />
-
       {/* top scrim for navbar legibility */}
       <div
         aria-hidden
@@ -187,7 +180,7 @@ export default function Hero() {
           <Magnetic strength={0.3}>
             <a
               href="/shop"
-              className="inline-flex min-h-12 items-center gap-3 rounded-full bg-accent px-8 py-3.5 text-sm text-ink-50 shadow-[0_10px_30px_-12px_rgba(179,38,45,0.8)] transition-colors hover:bg-accent-600"
+              className="inline-flex min-h-12 items-center gap-3 border border-white/60 bg-white/10 px-8 py-3.5 text-sm text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-ink-900"
               style={{ textShadow: "0 1px 4px rgba(10,20,34,0.5)" }}
             >
               ورود به فروشگاه

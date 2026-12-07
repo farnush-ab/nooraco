@@ -156,7 +156,7 @@ function toCard(p: FeaturedProduct): CardItem {
 function AddButton({ item }: { item: CardItem }) {
   const [done, setDone] = useState(false);
   const cls =
-    "mt-auto flex w-full items-center justify-center gap-2 rounded-full border border-accent/35 py-2.5 text-xs text-accent transition-colors hover:bg-accent hover:text-ink-50";
+    "mt-auto flex w-full items-center justify-center gap-2 rounded-full border border-ink-900/20 py-2.5 text-xs transition-colors hover:bg-ink-900 hover:text-ink-100";
   if (!item.add) {
     return (
       <span className={cls}>
@@ -199,7 +199,7 @@ export default function Products({ items }: { items?: FeaturedProduct[] } = {}) 
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              انتخاب‌های <span className="text-accent">نوراکو</span>
+              انتخاب‌های <span className="text-ink-800">نوراکو</span>
             </h2>
           </div>
           <a href="/shop" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
@@ -220,13 +220,13 @@ export default function Products({ items }: { items?: FeaturedProduct[] } = {}) 
               <TiltCard>
                 <a
                   href={p.href}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_0_rgba(70,52,35,0.06)] ring-1 ring-line"
+                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ink-50"
                 >
                   {/* top */}
                   <div className="relative flex items-start justify-between p-4 sm:p-5" style={{ transform: "translateZ(30px)" }}>
                     <div className="flex flex-col gap-1">
                       <span className="kicker">{p.brand}</span>
-                      {p.tag ? <span className="text-xs text-accent">{p.tag}</span> : null}
+                      {p.tag ? <span className="text-xs text-ink-800">{p.tag}</span> : null}
                     </div>
                     <span
                       aria-hidden

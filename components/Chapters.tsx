@@ -25,7 +25,7 @@ const chapters = [
     desc: "کاوراستیچ برای دوخت تزئینی و حاشیه‌ای روی پارچه‌های کشی.",
     speed: "۶۲۰۰",
     illus: "cover",
-    accent: "bg-white text-ink-900 ring-1 ring-line",
+    accent: "bg-ink-800 text-ink-100",
   },
 ];
 
@@ -181,7 +181,7 @@ export default function Chapters() {
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              بر اساس <span className="text-accent">چرخِ شما</span>
+              بر اساس <span className="text-ink-800">چرخِ شما</span>
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-900/70 leading-7">

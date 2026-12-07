@@ -109,7 +109,7 @@ export default function Bento({ categories, total }: { categories?: BentoCategor
               <span className="h-px w-8 bg-line" />
             </div>
             <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
-              هرچه برای دوخت <span className="text-accent">لازم دارید</span>
+              هرچه برای دوخت <span className="text-ink-800">لازم دارید</span>
             </h2>
           </div>
           <a
@@ -134,15 +134,15 @@ export default function Bento({ categories, total }: { categories?: BentoCategor
               <TiltSpot max={7} className="h-full w-full">
                 <a
                   href={c.href}
-                  className="group relative flex h-full w-full overflow-hidden rounded-2xl bg-white text-ink-900 ring-1 ring-line transition-shadow hover:shadow-[0_18px_40px_-24px_rgba(70,52,35,0.45)] sm:rounded-3xl"
+                  className="group relative flex h-full w-full overflow-hidden rounded-2xl bg-ink-900 text-ink-100 sm:rounded-3xl"
                 >
                   {/* corner meta */}
                   <div
                     className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4 sm:p-5"
                     style={{ transform: "translateZ(28px)" }}
                   >
-                    <span className="kicker text-ink-900/40">{(i + 1).toLocaleString("fa-IR")}</span>
-                    <span className="kicker text-ink-900/45">
+                    <span className="kicker text-ink-100/60">{(i + 1).toLocaleString("fa-IR")}</span>
+                    <span className="kicker text-ink-100/60">
                       {c.count ? c.count.toLocaleString("fa-IR") : ""}
                     </span>
                   </div>
@@ -154,7 +154,7 @@ export default function Bento({ categories, total }: { categories?: BentoCategor
                       style={{ transform: "translateZ(46px)" }}
                       className="h-1/2 w-1/2 sm:h-3/5 sm:w-3/5"
                     >
-                      <Illus kind={c.kind} color="#102b42" />
+                      <Illus kind={c.kind} />
                     </motion.div>
                   </div>
                   {/* label bottom */}
@@ -163,18 +163,18 @@ export default function Bento({ categories, total }: { categories?: BentoCategor
                     style={{ transform: "translateZ(34px)" }}
                   >
                     <div className="min-w-0 pr-2">
-                      <div className="serif text-sm leading-tight text-ink-900 sm:text-base">
+                      <div className="serif text-sm leading-tight text-ink-100 sm:text-base">
                         {c.title}
                       </div>
                     </div>
-                    <span className="grid h-8 w-8 place-items-center rounded-full border border-ink-900/20 text-ink-900 transition-all group-hover:-rotate-45 group-hover:border-accent group-hover:bg-accent group-hover:text-ink-50">
+                    <span className="grid h-8 w-8 place-items-center rounded-full border border-ink-100/30 text-ink-100 transition-transform group-hover:-rotate-45">
                       <ArrowUpLeft className="h-3 w-3" />
                     </span>
                   </div>
                   {/* hover glow */}
                   <div
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-br from-accent/0 via-accent/0 to-accent/10 opacity-0 transition-opacity duration-700 group-hover:opacity-100"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-br from-ink-800/0 via-ink-800/0 to-ink-800/25 opacity-0 transition-opacity duration-700 group-hover:opacity-100"
                   />
                 </a>
               </TiltSpot>

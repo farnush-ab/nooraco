@@ -24,9 +24,9 @@ export default function Manifesto() {
           className="mt-8 max-w-4xl display text-[6vw] leading-[1.25] text-ink-900 sm:text-[3.6vw] lg:text-[2.4vw]"
         >
           از ۱۳۹۳ کنار کارگاه‌های دوخت هستیم؛{" "}
-          <span className="text-accent">قطعه‌ی اصل</span> می‌دهیم، قیمت را منصفانه
+          <span className="text-ink-800">قطعه‌ی اصل</span> می‌دهیم، قیمت را منصفانه
           نگه می‌داریم و هر وقت زنگ بزنید،{" "}
-          <span className="text-accent">یک نفر جواب می‌دهد</span>.
+          <span className="text-ink-800">یک نفر جواب می‌دهد</span>.
         </motion.p>
 
         <div className="mt-14 grid gap-10 sm:grid-cols-3 sm:gap-8 lg:gap-14">
@@ -40,7 +40,7 @@ export default function Manifesto() {
               className="border-t border-line pt-5"
             >
               <div className="flex items-baseline justify-between">
-                <span className="serif text-lg text-accent">{b.n}</span>
+                <span className="serif text-lg text-ink-800">{b.n}</span>
               </div>
               <h3 className="serif mt-2 text-xl text-ink-900 sm:text-2xl">{b.t}</h3>
               <p className="mt-2 text-sm leading-7 text-ink-900/70">{b.d}</p>

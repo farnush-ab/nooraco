@@ -4,7 +4,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { Cart, useCart } from "@/lib/cart";
 import ProductThumb from "./ProductThumb";
 import { useQuote } from "./useQuote";
-import { buy, primary } from "./styles";
+import { primary } from "./styles";
 import { fa, toman } from "./format";
 
 export default function CartView() {
@@ -34,7 +34,7 @@ export default function CartView() {
           const err = errorOf(l.productId, l.variantId);
           return (
             <li key={l.key} className="flex gap-4 p-4">
-              <a href={`/product/${l.productId}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-white p-2">
+              <a href={`/product/${l.productId}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-ink-100 p-2">
                 <ProductThumb src={l.image} alt="" />
               </a>
               <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export default function CartView() {
           </p>
         ) : null}
         {quote?.lineErrors.length ? <p className="mt-3 text-xs text-red-700">کالاهای ناموجود را از سبد حذف کنید.</p> : null}
-        <a href="/checkout" aria-disabled={blocked} className={`${buy} mt-6 w-full ${blocked ? "pointer-events-none opacity-50" : ""}`}>
+        <a href="/checkout" aria-disabled={blocked} className={`${primary} mt-6 w-full ${blocked ? "pointer-events-none opacity-50" : ""}`}>
           ادامه‌ی خرید
         </a>
       </aside>
