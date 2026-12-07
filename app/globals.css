@@ -4,7 +4,7 @@
 
 /* Fallback: Vazirmatn via jsdelivr, keeps site legible if Google Fonts blocked */
 @font-face {
-  font-family: "Vazirmatn";
+  font-family: "Vazirmatn Fallback";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
@@ -12,12 +12,12 @@
 }
 
 :root {
-  /* Estedad from Google Fonts, Vazirmatn as fallback */
-  --font-fa: "Estedad", "Vazirmatn", system-ui, sans-serif;
-  --font-serif: "Instrument Serif", "Times New Roman", Georgia, serif;
-  --bg: #ebebee;
+  /* یک خانواده برای همه‌جا: Vazirmatn گرم و خوانا؛ تیترها با وزن بیشتر، نه کج‌نویسی */
+  --font-fa: "Vazirmatn", "Vazirmatn Fallback", system-ui, sans-serif;
+  --font-serif: var(--font-fa);
+  --bg: #f2ede4;
   --ink: #102b42;
-  --line: rgba(16, 43, 66, 0.10);
+  --line: rgba(70, 52, 35, 0.13);
 }
 
 * { -webkit-tap-highlight-color: transparent; }
@@ -33,7 +33,7 @@ html, body {
 }
 html { scroll-behavior: smooth; }
 
-::selection { background: #102b42; color: #ebebee; }
+::selection { background: #b3262d; color: #faf7f2; }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -42,14 +42,14 @@ html { scroll-behavior: smooth; }
   border-radius: 999px;
 }
 
-.serif { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.005em; }
-.italic-serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+.serif { font-family: var(--font-serif); font-weight: 500; }
+/* واژه‌ی تأکیدی تیترها: رنگ قرمز، بدون کج‌نویسی (فارسی ایتالیک ندارد) */
+.italic-serif { color: #b3262d; font-style: normal; }
 
 .display {
   font-family: var(--font-fa);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
 /* These live in @layer components so Tailwind text-* utilities (in the
@@ -58,15 +58,15 @@ html { scroll-behavior: smooth; }
    light `text-ink-100/..` utility is applied (invisible on dark bg). */
 @layer components {
   .eyebrow {
-    font-size: 10px;
-    letter-spacing: 0.24em;
+    font-size: 11px;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: rgba(16, 43, 66, 0.55);
     font-weight: 500;
   }
   .kicker {
-    font-size: 9px;
-    letter-spacing: 0.3em;
+    font-size: 10px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: rgba(16, 43, 66, 0.5);
     font-weight: 500;
@@ -185,7 +185,7 @@ html { scroll-behavior: smooth; }
   border: 1px solid rgba(16,43,66,0.15);
   border-radius: 999px;
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   background: rgba(255,255,255,0.5);
   backdrop-filter: blur(8px);

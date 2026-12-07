@@ -109,11 +109,13 @@ export default function Footer({ info, links }: { info?: ContactInfo | null; lin
             <div className="kicker text-ink-100/50">تماس</div>
             <ul className="mt-5 space-y-3 text-sm">
               <li className="opacity-80 leading-6">{c.address}</li>
-              <li>
-                <a href={c.phoneHref} className="hover-line opacity-80" dir="ltr">
-                  {c.phoneLabel}
-                </a>
-              </li>
+              {c.phoneLabel ? (
+                <li>
+                  <a href={c.phoneHref} className="hover-line opacity-80" dir="ltr">
+                    {c.phoneLabel}
+                  </a>
+                </li>
+              ) : null}
               <li>
                 <a href={`mailto:${c.email}`} className="hover-line opacity-80">
                   {c.email}
@@ -139,14 +141,14 @@ export default function Footer({ info, links }: { info?: ContactInfo | null; lin
         </div>
 
         <div className="mt-16 flex flex-col items-center justify-between gap-3 border-t border-ink-100/12 pt-6 text-[10px] uppercase tracking-widest2 text-ink-100/55 md:flex-row">
-          <div>© {new Date().getFullYear()} Nooraco Studio™ · Tehran, IR</div>
+          <div>© {new Intl.DateTimeFormat("fa-IR", { year: "numeric" }).format(new Date())} نوراکو · تهران</div>
           <div className="flex gap-6">
             <a href="/shop" className="hover-line">فروشگاه</a>
             <a href="/journal" className="hover-line">مجله</a>
             <a href="/parts" className="hover-line">درخواست قطعه</a>
           </div>
-          <div className="serif italic normal-case text-sm text-ink-100/65">
-            crafted with care
+          <div className="text-xs text-ink-100/65">
+            با حوصله، برای کارگاه‌های دوخت
           </div>
         </div>
       </div>

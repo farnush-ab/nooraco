@@ -13,12 +13,19 @@ const config: Config = {
           900: "#102b42",
           800: "#17476b",
           700: "#3a6a8a",
-          500: "#6f8fa3",
-          300: "#aebcc5",
-          100: "#ebebee",
-          50:  "#f4f4f6",
+          /* میانه‌ها و سطح‌ها گرم (استخوانی)، سرمه‌ای‌ها برای متن و لوگو */
+          500: "#8a7f72",
+          300: "#cbbfae",
+          100: "#f2ede4",
+          50:  "#faf7f2",
         },
-        line: "rgba(16,43,66,0.10)",
+        /* قرمز قیچی‌های PIN: فقط برای خرید و تأکید */
+        accent: {
+          DEFAULT: "#b3262d",
+          600: "#921e24",
+          50: "#f7e7e3",
+        },
+        line: "rgba(70,52,35,0.13)",
       },
       fontFamily: {
         sans: ["var(--font-fa)", "system-ui", "sans-serif"],
@@ -26,7 +33,7 @@ const config: Config = {
         display: ["var(--font-serif)", "var(--font-fa)", "serif"],
       },
       letterSpacing: {
-        widest2: "0.22em",
+        widest2: "0.06em", /* فاصله‌ی زیاد حروف، اتصال فارسی را می‌شکند */
       },
       animation: {
         marquee: "marquee 60s linear infinite",

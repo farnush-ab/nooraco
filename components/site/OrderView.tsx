@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { ORDER_STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, canPayOnline, type OrderStatus, type PublicOrder } from "@/lib/sales/order-types";
-import { pageTitle, primary, secondary } from "./styles";
+import { buy, pageTitle, secondary } from "./styles";
 import { fa, faDate, toman } from "./format";
 
 const STEPS: OrderStatus[] = ["pending", "confirmed", "packing", "shipped", "delivered"];
@@ -148,7 +148,7 @@ export default function OrderView({ order: o, owner, token, pay, placed }: { ord
         {owner && canPayOnline(o) ? (
           <button
             type="button"
-            className={primary}
+            className={buy}
             disabled={busy}
             onClick={() =>
               void run(async () => {

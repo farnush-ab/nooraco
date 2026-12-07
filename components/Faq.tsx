@@ -18,12 +18,12 @@ export default function Faq({ items }: { items?: { q: string; a: string }[] } = 
       <div className="mx-auto max-w-[1180px] container-x">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-900/60">
-              <span>۰۷ · faq</span>
+            <div className="flex items-center gap-3 text-xs text-ink-900/60">
+              <span>۰۷ · پرسش و پاسخ</span>
               <span className="h-px w-8 bg-line" />
             </div>
-            <h2 className="display mt-4 text-2xl leading-[1] text-ink-900 sm:text-3xl">
-              پرسش‌های <span className="italic-serif italic text-ink-800">پرتکرار</span>
+            <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl">
+              پرسش‌های <span className="text-accent">پرتکرار</span>
             </h2>
             <p className="mt-5 max-w-sm text-sm text-ink-900/70 leading-7">
               جوابِ چند سؤال که پیش از خرید معمولاً از ما پرسیده می‌شود.

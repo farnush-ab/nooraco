@@ -118,10 +118,9 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
   return (
     <SiteShell>
       <div className="mx-auto max-w-[1180px] container-x">
-        <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-900/60">
-          <span>shop</span>
+        <div className="flex items-center gap-3 text-xs text-ink-900/60">
+          <span>فروشگاه</span>
           <span className="h-px w-8 bg-line" />
-          <span className="serif italic normal-case text-sm">parts &amp; tools</span>
         </div>
         <h1 className={`${pageTitle} mt-3`}>فروشگاه قطعات</h1>
 

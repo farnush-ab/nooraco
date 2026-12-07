@@ -8,8 +8,8 @@ const brands = [
     tagline: "قیچی و ابزار دستی",
     en: "Hand & Cutting Tools",
     desc: "خط تخصصی سوزن، قیچی و ابزار برشی. ساخت آلمان و ژاپن، دقت و ماندگاری بی‌رقیب.",
-    palette: "bg-ink-50 text-ink-900",
-    accent: "text-ink-800",
+    palette: "bg-white text-ink-900 ring-1 ring-line",
+    accent: "text-accent",
   },
   {
     name: "STRONG H",
@@ -37,15 +37,12 @@ export default function Brands({ items }: { items?: BrandItem[] } = {}) {
   return (
     <section id="brands" className="relative py-12 sm:py-20">
       <div className="mx-auto max-w-[1180px] container-x">
-        <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-900/60">
-          <span>۰۵ · brands</span>
+        <div className="flex items-center gap-3 text-xs text-ink-900/60">
+          <span>۰۵ · برندها</span>
           <span className="h-px w-8 bg-line" />
-          <span className="serif italic normal-case text-sm text-ink-900/60">
-            in-house
-          </span>
         </div>
-        <h2 className="display mt-4 max-w-4xl text-2xl leading-[1] text-ink-900 sm:text-3xl lg:text-4xl">
-          دو خط، یک <span className="italic-serif italic text-ink-800">تعهد</span>
+        <h2 className="display mt-4 max-w-4xl text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
+          برندهای <span className="text-accent">خودِ نوراکو</span>
         </h2>
 
         <div className="mt-10 grid gap-4 lg:grid-cols-2 lg:gap-5">
@@ -63,14 +60,14 @@ export default function Brands({ items }: { items?: BrandItem[] } = {}) {
               <div
                 aria-hidden
                 className={`pointer-events-none absolute -bottom-14 -left-6 select-none text-[42vw] leading-none opacity-[0.06] sm:text-[26vw] lg:text-[16vw]`}
-                style={{ fontFamily: "var(--font-serif)", fontStyle: "italic" }}
+                style={{ fontFamily: "var(--font-serif)" }}
               >
                 {b.name.split("")[0]}
               </div>
 
               <div className="relative flex items-center justify-between">
                 <span className="kicker" style={{ color: "currentColor", opacity: 0.6 }}>
-                  brand · 0{i + 1}
+                  برند {(i + 1).toLocaleString("fa-IR")}
                 </span>
                 <span className="grid h-9 w-9 place-items-center rounded-full border border-current/25 transition-transform group-hover:-rotate-45">
                   <ArrowUpLeft className="h-3.5 w-3.5" />
@@ -81,11 +78,8 @@ export default function Brands({ items }: { items?: BrandItem[] } = {}) {
                 <h3 className="display text-3xl leading-[0.95] tracking-tight sm:text-4xl lg:text-5xl">
                   {b.name}
                 </h3>
-                <div className={`mt-3 serif italic text-base ${b.accent}`}>
-                  — {b.tagline}
-                </div>
-                <div className="kicker mt-1" style={{ color: "currentColor", opacity: 0.5 }}>
-                  {b.en}
+                <div className={`mt-3 serif text-base ${b.accent}`}>
+                  {b.tagline}
                 </div>
               </div>
 

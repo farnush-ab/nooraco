@@ -130,6 +130,13 @@ export default function Hero() {
         )}
       </div>
 
+      {/* گرم‌کردن تصویر آبی‌خاکستری: نور کهربایی ملایم روی ویدیو/عکس */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-[1] mix-blend-soft-light"
+        style={{ background: "linear-gradient(160deg, rgba(214,160,96,0.55) 0%, rgba(196,120,70,0.35) 55%, rgba(120,60,40,0.3) 100%)" }}
+      />
+
       {/* top scrim for navbar legibility */}
       <div
         aria-hidden
@@ -165,7 +172,7 @@ export default function Hero() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.4 }}
-          className="mt-4 text-[11px] font-medium uppercase tracking-[0.34em] text-[#eef1f4] sm:text-sm"
+          className="mt-4 text-sm font-medium text-ink-50 sm:text-lg"
           style={{ textShadow: "0 1px 8px rgba(10,20,34,0.7)" }}
         >
           لوازم و ابزار تخصصی خیاطی
@@ -179,11 +186,11 @@ export default function Hero() {
         >
           <Magnetic strength={0.3}>
             <a
-              href="#bento"
-              className="inline-flex items-center gap-3 border border-white/60 bg-white/10 px-8 py-3.5 text-[11px] uppercase tracking-[0.3em] text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-ink-900"
+              href="/shop"
+              className="inline-flex min-h-12 items-center gap-3 rounded-full bg-accent px-8 py-3.5 text-sm text-ink-50 shadow-[0_10px_30px_-12px_rgba(179,38,45,0.8)] transition-colors hover:bg-accent-600"
               style={{ textShadow: "0 1px 4px rgba(10,20,34,0.5)" }}
             >
-              مشاهده مجموعه
+              ورود به فروشگاه
             </a>
           </Magnetic>
         </motion.div>
@@ -197,7 +204,7 @@ export default function Hero() {
         className="pointer-events-none absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 text-[10px] uppercase tracking-widest2 text-white/75"
         style={{ textShadow: "0 1px 4px rgba(10,20,34,0.6)" }}
       >
-        <span className="serif italic normal-case text-sm">scroll</span>
+        <span className="text-xs">پایین بروید</span>
         <motion.span animate={{ y: [0, 3, 0] }} transition={{ duration: 1.8, repeat: Infinity }}>
           ↓
         </motion.span>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Cart, cartKey, useCart } from "@/lib/cart";
-import { primary, secondary } from "./styles";
+import { buy, buyOutline, secondary } from "./styles";
 
 export interface AddableProduct {
   id: string;
@@ -57,7 +57,7 @@ export default function AddToCart({ product, compact = false }: { product: Addab
       );
     }
     return (
-      <button type="button" onClick={add} className={`${secondary} w-full`} aria-label={`افزودن ${product.name} به سبد`}>
+      <button type="button" onClick={add} className={`${buyOutline} w-full`} aria-label={`افزودن ${product.name} به سبد`}>
         {added ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
         {added ? "افزوده شد" : inCart ? `در سبد (${fa(inCart.qty)})` : "افزودن"}
       </button>
@@ -98,7 +98,7 @@ export default function AddToCart({ product, compact = false }: { product: Addab
             <Plus className="h-4 w-4" />
           </button>
         </div>
-        <button type="button" onClick={add} className={`${primary} flex-1 sm:flex-none`}>
+        <button type="button" onClick={add} className={`${buy} flex-1 sm:flex-none`}>
           {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
           {added ? "به سبد افزوده شد" : "افزودن به سبد"}
         </button>

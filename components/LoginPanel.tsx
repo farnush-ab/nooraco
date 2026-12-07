@@ -85,11 +85,11 @@ export default function LoginPanel({ callbackUrl }: { callbackUrl: string }) {
     <div className="w-full max-w-md rounded-3xl border border-line bg-ink-50 p-6 sm:p-10">
       <Logo large />
       <div className="mt-8 flex items-center gap-3">
-        <span className="kicker">login · ورود</span>
+        <span className="kicker">ورود</span>
         <span className="h-px flex-1 bg-line" />
       </div>
       <h1 className="display mt-4 text-2xl text-ink-900 sm:text-3xl">
-        ورود به <span className="italic-serif italic text-ink-800">نوراکو</span>
+        ورود به <span className="text-accent">نوراکو</span>
       </h1>
 
       {step === "phone" ? (

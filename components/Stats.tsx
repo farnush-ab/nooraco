@@ -60,8 +60,7 @@ export default function Stats({ items }: { items?: typeof data } = {}) {
               className="border-t border-line pt-5"
             >
               <div className="flex items-baseline justify-between">
-                <span className="kicker">0{i + 1}</span>
-                <span className="serif italic text-ink-800 text-xs">— {d.en}</span>
+                <span className="kicker">{(i + 1).toLocaleString("fa-IR")}</span>
               </div>
               <div className="display mt-3 text-2xl leading-none text-ink-900 sm:text-3xl lg:text-4xl">
                 <Counter to={d.value} suffix={d.suffix} />

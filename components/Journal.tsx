@@ -44,13 +44,12 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
       <div className="mx-auto max-w-[1180px] container-x">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-900/60">
-              <span>۰۶ · journal</span>
+            <div className="flex items-center gap-3 text-xs text-ink-900/60">
+              <span>۰۶ · خواندنی</span>
               <span className="h-px w-8 bg-line" />
-              <span className="serif italic normal-case text-sm text-ink-900/60">notes & essays</span>
             </div>
-            <h2 className="display mt-4 text-2xl leading-[1] text-ink-900 sm:text-3xl lg:text-4xl">
-              مجله‌ی <span className="italic-serif italic text-ink-800">نوراکو</span>
+            <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
+              مجله‌ی <span className="text-accent">نوراکو</span>
             </h2>
           </div>
           <a href="/journal" className="hover-line text-[11px] uppercase tracking-widest2 text-ink-900">
@@ -82,19 +81,19 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
                 >
                   <defs>
                     <linearGradient id={`jbg-${i}`} x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stopColor={["#102b42", "#17476b", "#3a6a8a"][i % 3]} />
-                      <stop offset="1" stopColor={["#0a1d31", "#102b42", "#102b42"][i % 3]} />
+                      <stop offset="0" stopColor={["#e8dfd0", "#efe6d8", "#e2d8c6"][i % 3]} />
+                      <stop offset="1" stopColor={["#d9ccb7", "#e2d6c3", "#d4c6af"][i % 3]} />
                     </linearGradient>
                   </defs>
                   <rect width="500" height="300" fill={`url(#jbg-${i})`} />
                   {/* pattern */}
-                  <g stroke="#ebebee" strokeWidth="0.6" strokeOpacity="0.25" fill="none">
+                  <g stroke="#102b42" strokeWidth="0.6" strokeOpacity="0.14" fill="none">
                     {Array.from({ length: 10 }).map((_, k) => (
                       <circle key={k} cx="250" cy="150" r={20 + k * 18} />
                     ))}
                   </g>
                   {/* mark */}
-                  <g transform="translate(200,90)" fill="#ebebee" opacity="0.95">
+                  <g transform="translate(200,90)" fill="#b3262d" opacity="0.9">
                     <path d="M0 30 H90 V38 H72 C72 60 60 68 45 68 V80 H0 Z" />
                     <rect x="72" y="6" width="4" height="10" rx="1" />
                     <rect x="14" y="6" width="4" height="10" rx="1" />
@@ -103,13 +102,13 @@ export default function Journal({ items }: { items?: JournalPost[] } = {}) {
                     x="250"
                     y="270"
                     textAnchor="middle"
-                    fill="#ebebee"
+                    fill="#102b42"
                     fontSize="9"
                     letterSpacing="4"
                     opacity="0.6"
-                    style={{ fontFamily: "var(--font-serif)", fontStyle: "italic" }}
+                    style={{ fontFamily: "var(--font-serif)" }}
                   >
-                    — nooraco journal
+                    مجله‌ی نوراکو
                   </text>
                 </svg>
                 <div className="absolute right-4 top-4 chip bg-ink-50/90 text-ink-900">

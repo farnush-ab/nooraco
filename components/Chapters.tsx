@@ -25,7 +25,7 @@ const chapters = [
     desc: "کاوراستیچ برای دوخت تزئینی و حاشیه‌ای روی پارچه‌های کشی.",
     speed: "۶۲۰۰",
     illus: "cover",
-    accent: "bg-ink-800 text-ink-100",
+    accent: "bg-white text-ink-900 ring-1 ring-line",
   },
 ];
 
@@ -176,13 +176,12 @@ export default function Chapters() {
       <div className="mx-auto max-w-[1180px] container-x">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-900/60">
-              <span>۰۳ · chapters</span>
+            <div className="flex items-center gap-3 text-xs text-ink-900/60">
+              <span>۰۳ · چرخ‌ها</span>
               <span className="h-px w-8 bg-line" />
-              <span className="serif italic normal-case text-sm text-ink-900/60">by machine</span>
             </div>
-            <h2 className="display mt-4 text-2xl leading-[1] text-ink-900 sm:text-3xl lg:text-4xl">
-              بر اساس <span className="italic-serif italic text-ink-800">چرخِ شما</span>
+            <h2 className="display mt-4 text-2xl leading-[1.3] text-ink-900 sm:text-3xl lg:text-4xl">
+              بر اساس <span className="text-accent">چرخِ شما</span>
             </h2>
           </div>
           <p className="max-w-sm text-sm text-ink-900/70 leading-7">
@@ -232,9 +231,8 @@ function ChapterCard({
         <div className="relative flex flex-1 flex-col justify-between p-5 sm:p-7">
           <div className="flex items-center justify-between">
             <span className="kicker" style={{ color: "currentColor", opacity: 0.65 }}>
-              chapter · 0{index + 1}
+              {(index + 1).toLocaleString("fa-IR")}
             </span>
-            <span className="serif italic text-sm opacity-70">— {chapter.en}</span>
           </div>
 
           <div className="mt-6">
@@ -249,10 +247,10 @@ function ChapterCard({
           <div className="mt-6 flex flex-wrap items-center gap-6">
             <div>
               <div className="kicker" style={{ color: "currentColor", opacity: 0.65 }}>
-                Max speed
+                بیشترین سرعت
               </div>
               <div className="serif mt-1 text-lg">
-                {chapter.speed} <span className="text-xs opacity-60">spm</span>
+                {chapter.speed} <span className="text-xs opacity-60">دوخت در دقیقه</span>
               </div>
             </div>
             <span className="hover-line text-[11px] uppercase tracking-widest2">
@@ -290,9 +288,9 @@ function ChapterCard({
           {/* corner big index */}
           <span
             className="pointer-events-none absolute bottom-2 left-5 select-none text-[16vw] leading-none opacity-[0.06] sm:text-[9vw] lg:text-[6vw]"
-            style={{ fontFamily: "var(--font-serif)", fontStyle: "italic" }}
+            style={{ fontFamily: "var(--font-serif)" }}
           >
-            0{index + 1}
+            {(index + 1).toLocaleString("fa-IR", { minimumIntegerDigits: 2 })}
           </span>
         </div>
       </a>

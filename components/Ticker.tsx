@@ -31,7 +31,7 @@ export default function Ticker({ names }: { names?: string[] } = {}) {
               className="flex items-center gap-6 text-sm uppercase tracking-[0.35em]"
               style={{ fontWeight: 400 }}
             >
-              <span className="serif italic text-ink-500 text-base normal-case tracking-normal">
+              <span className="serif text-ink-500 text-base normal-case tracking-normal">
                 ✦
               </span>
               <span className="opacity-80">{b}</span>

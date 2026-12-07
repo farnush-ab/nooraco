@@ -12,8 +12,9 @@ export function contactView(c: ContactInfo | undefined | null) {
   const phone = c?.phone?.trim() || "";
   const ig = (c?.instagram || "").replace(/^@/, "").trim();
   return {
-    phoneLabel: phone ? toFa(phone) : "۰۲۱ — ۰۰۰ ۰۰ ۰۰۰",
-    phoneHref: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "tel:+982100000000",
+    /* بدون شماره در تنظیمات، شماره‌ی ساختگی نشان نمی‌دهیم؛ جاهایش پنهان می‌شوند */
+    phoneLabel: phone ? toFa(phone) : "",
+    phoneHref: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "",
     email: c?.email?.trim() || "hello@nooraco.ir",
     instagram: ig ? `@${ig}` : "@nooraco.ir",
     instagramHref: `https://instagram.com/${ig || "nooraco.ir"}`,

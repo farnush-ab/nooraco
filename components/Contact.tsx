@@ -30,15 +30,12 @@ export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
 
           <div className="relative grid gap-12 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-8">
-              <div className="flex items-center gap-3 text-[10px] uppercase tracking-widest2 text-ink-100/60">
-                <span>۰۸ · contact</span>
+              <div className="flex items-center gap-3 text-xs text-ink-100/60">
+                <span>۰۸ · تماس</span>
                 <span className="h-px w-8 bg-ink-50/25" />
-                <span className="serif italic normal-case text-sm text-ink-100/70">
-                  let's talk
-                </span>
               </div>
               <h2 className="display mt-4 text-[7vw] leading-[0.98] sm:text-[4vw] lg:text-[3vw]">
-                با ما <span className="italic-serif italic text-ink-300">صحبت</span> کنید
+                با ما <span className="text-ink-300">صحبت</span> کنید
               </h2>
               <p className="mt-6 max-w-xl text-sm leading-8 text-ink-100/75 sm:text-base">
                 دنبال قطعه‌ی خاصی هستید یا سؤال فنی دارید؟ همکاران ما آماده‌ی
@@ -46,6 +43,7 @@ export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
               </p>
             </div>
             <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
+              {c.phoneLabel ? (
               <Magnetic strength={0.3}>
                 <a
                   href={c.phoneHref}
@@ -55,9 +53,14 @@ export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
                   <span className="serif text-lg" dir="ltr">{c.phoneLabel}</span>
                 </a>
               </Magnetic>
+              ) : null}
               <a
                 href="/parts"
-                className="hover-line text-[11px] uppercase tracking-widest2 text-ink-100/80"
+                className={
+                  c.phoneLabel
+                    ? "hover-line text-xs text-ink-100/80"
+                    : "inline-flex items-center gap-2 rounded-full bg-accent px-6 py-4 text-sm text-ink-50 transition-colors hover:bg-accent-600"
+                }
               >
                 ارسال درخواست قطعه →
               </a>
@@ -70,7 +73,7 @@ export default function Contact({ info }: { info?: ContactInfo | null } = {}) {
               { Icon: Phone, k: "تلفن", v: c.phoneLabel, href: c.phoneHref },
               { Icon: MessageCircle, k: "ایمیل", v: c.email, href: `mailto:${c.email}` },
               { Icon: Instagram, k: "اینستاگرام", v: c.instagram, href: c.instagramHref },
-            ].map((ch, i) => (
+            ].filter((ch) => ch.v).map((ch, i) => (
               <a
                 key={i}
                 href={ch.href}
