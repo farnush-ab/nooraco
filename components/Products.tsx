@@ -220,7 +220,7 @@ export default function Products({ items }: { items?: FeaturedProduct[] } = {}) 
               <TiltCard>
                 <a
                   href={p.href}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ink-50"
+                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line"
                 >
                   {/* top */}
                   <div className="relative flex items-start justify-between p-4 sm:p-5" style={{ transform: "translateZ(30px)" }}>

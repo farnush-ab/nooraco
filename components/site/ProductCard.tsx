@@ -7,7 +7,7 @@ import ProductThumb from "./ProductThumb";
 export default function ProductCard({ p, brandName, icon, wholesalePercent }: { p: Product; brandName: string; icon: string; wholesalePercent: number }) {
   const shownPrice = p.price ?? p.variants.find((v) => v.price !== null)?.price ?? null;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ink-50">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line">
       <a href={`/product/${p.id}`} className="flex flex-1 flex-col" aria-label={p.name}>
         <div className="flex items-start justify-between p-4">
           <span className="kicker">{brandName || "—"}</span>

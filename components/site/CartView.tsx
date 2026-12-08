@@ -34,7 +34,7 @@ export default function CartView() {
           const err = errorOf(l.productId, l.variantId);
           return (
             <li key={l.key} className="flex gap-4 p-4">
-              <a href={`/product/${l.productId}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-ink-100 p-2">
+              <a href={`/product/${l.productId}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-white p-2">
                 <ProductThumb src={l.image} alt="" />
               </a>
               <div className="min-w-0 flex-1">
