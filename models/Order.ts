@@ -64,6 +64,8 @@ export interface OrderDoc {
   payRef: string;
   payVerifiedAt: Date | null;
   walletUsed: number;
+  /** گروه مشتری هنگام سفارش؛ برای «عمده در برابر خرده‌فروشی» در داشبورد */
+  channel: "retail" | "wholesale";
   cashback: number;
   refundedToWallet: number;
   createdAt: Date;
@@ -141,6 +143,7 @@ const OrderSchema = new Schema<OrderDoc>(
     payAttempts: { type: [PayAttemptSchema], default: [] },
     payRef: { type: String, default: "" },
     payVerifiedAt: { type: Date, default: null },
+    channel: { type: String, enum: ["retail", "wholesale"], default: "retail" },
     walletUsed: { type: Number, default: 0 },
     cashback: { type: Number, default: 0 },
     refundedToWallet: { type: Number, default: 0 },

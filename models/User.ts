@@ -49,6 +49,8 @@ export interface UserDoc {
   walletBalance: number;
   addresses: SavedAddress[];
   savedLists: SavedList[];
+  /** آخرین سبدِ مرورگر مشتری واردشده؛ برای «سبد رهاشده» در داشبورد. بعد از ثبت سفارش خالی می‌شود. */
+  cart: { lines: { productId: string; variantId: string; qty: number }[]; updatedAt: Date | null };
   lastLoginAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -109,11 +111,16 @@ const UserSchema = new Schema<UserDoc>(
     walletBalance: { type: Number, default: 0, min: 0 },
     addresses: { type: [SavedAddressSchema], default: [] },
     savedLists: { type: [SavedListSchema], default: [] },
+    cart: {
+      lines: { type: [{ productId: String, variantId: { type: String, default: "" }, qty: Number, _id: false }], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
     lastLoginAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );
 
 UserSchema.index({ "wholesaleRequest.status": 1 });
+UserSchema.index({ "cart.updatedAt": 1 }, { partialFilterExpression: { "cart.updatedAt": { $type: "date" } } });
 
 export const User: Model<UserDoc> = (models.User as Model<UserDoc>) || model<UserDoc>("User", UserSchema);

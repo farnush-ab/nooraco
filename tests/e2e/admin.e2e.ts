@@ -284,6 +284,7 @@ const settingsCheck: Check = async (page, width, { base }) => {
   await expectToast(page, "ذخیره شد");
 
   await page.goto(`${base}/admin?s=dashboard`, { waitUntil: "domcontentloaded" });
+  await page.getByText("اطلاعات فروشگاه", { exact: true }).click({ timeout: 30_000 });
   await visible(page, phone).waitFor({ timeout: 30_000 });
 };
 
@@ -561,11 +562,50 @@ const insightsCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+async function seedDashboard(width: number) {
+  await seedSales(width);
+  const { Order } = await import("../../models/Order");
+  const { User } = await import("../../models/User");
+  /* یک فروش پرداخت‌شده‌ی امروز و یک سبد رهاشده */
+  await Order.updateOne({ orderNo: salesFixture[width].pickup }, { $set: { paymentStatus: "paid" } });
+  const phone = width === 390 ? "09136660390" : "09136661280";
+  await User.findOneAndUpdate(
+    { phone },
+    { $set: { name: `سبد رها ${width}`, role: "customer", cart: { lines: [{ productId: "t-belt", variantId: "", qty: 3 }], updatedAt: new Date(Date.now() - 2 * 3_600_000) } } },
+    { upsert: true }
+  );
+}
+
 const dashboardAlertsCheck: Check = async (page, width) => {
   const label = `/admin?s=dashboard(alerts)@${width}`;
   assert.equal(await panelTitle(page), "داشبورد", label);
+  /* امروز و عملکرد مالی */
+  await page.getByRole("region", { name: "امروز" }).getByText("فروش خالص امروز").waitFor();
+  await page.getByRole("heading", { name: "عملکرد مالی" }).waitFor();
+  await page.getByText("میانگین هر سفارش").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/dashboard-full-${width}.png`, fullPage: true });
+  await page.getByRole("tab", { name: "۷ روز" }).click();
+  await page.locator(".adm-range-label").filter({ hasText: /^۷ روز —/ }).waitFor();
+  await page.getByRole("list", { name: "روند فروش خالص" }).waitFor();
+  await page.getByRole("tab", { name: "بازه‌ی دلخواه" }).click();
+  await page.getByText("دو تاریخ را انتخاب کنید").waitFor();
+  await page.getByRole("tab", { name: "امروز" }).click();
+  await page.getByRole("heading", { name: "پرداخت‌های آنلاین" }).waitFor();
+  await page.getByRole("radio", { name: "کم‌فروش‌ترین" }).click();
+  await page.getByRole("radio", { name: "پرفروش‌ترین" }).click();
+  await page.getByRole("list").filter({ hasText: "تسمه" }).first().waitFor();
+  /* سبد رهاشده با راه تماس */
+  await page.getByRole("button", { name: /سبد رهاشده/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText(`سبد رها ${width}`).waitFor();
+  assert.match(String(await sheet.getByRole("link", { name: "واتساپ" }).first().getAttribute("href")), /^https:\/\/wa\.me\/98/, `${label}: wa.me`);
+  await expectNoHorizontalScroll(page, `${label} carts`);
+  await page.keyboard.press("Escape");
+  /* تعریف‌ها و اطلاعات فروشگاه جمع‌شده در پایین */
+  await page.getByText("تعریف‌های فروش در همه‌ی پنل").click();
+  await page.getByText(/فروش ناخالص منهای تخفیف/).waitFor();
+  await expectNoHorizontalScroll(page, label);
   const link = page.getByRole("link", { name: /سفارش منتظر تأیید/ });
-  await link.waitFor();
   await link.click();
   await page.waitForURL(/s=orders/);
   assert.equal(await panelTitle(page), "سفارش‌ها", `${label}: link opens orders`);
@@ -611,8 +651,8 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "مشتریان", "شناخت مشتری", "تیم ادمین", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه", "گزارش‌ها"];
-const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "شناخت مشتری", "محتوای سایت", "گزارش‌ها"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "انبار", "مشتریان", "شناخت مشتری", "تیم ادمین", "تأیید تغییرات", "فعالیت کارکنان", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه", "گزارش‌ها"];
+const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "انبار", "محتوای سایت", "گزارش‌ها"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
 const listBehaviourCheck: Check = async (page, width) => {
@@ -663,7 +703,7 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=part-requests", session: owner, setup: seedPartRequest, check: partRequestsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=reports", session: owner, setup: seedSales, check: reportsCheck },
   { path: "/admin?s=insights", session: owner, check: insightsCheck },
-  { path: "/admin?s=dashboard&t=alerts", session: owner, setup: seedSales, check: dashboardAlertsCheck },
+  { path: "/admin?s=dashboard&t=alerts", session: owner, setup: seedDashboard, check: dashboardAlertsCheck },
   { path: "/admin?s=coupons", session: owner, check: couponsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=shipping", session: owner, check: shippingCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=wallet", session: owner, check: walletCheck, ignoreConsole: [/status of 400/] },

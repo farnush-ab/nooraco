@@ -19,3 +19,28 @@ export function BarChart({ rows, format, label }: { rows: { name: string; value:
     </ul>
   );
 }
+
+/* نمودار ستونی برای روند زمانی؛ هر ستون عنوان و مقدارش را برای صفحه‌خوان دارد. روی گوشی افقی اسکرول می‌شود. */
+export function ColumnChart({ rows, format, label }: { rows: { name: string; value: number; note?: string }[]; format: (n: number) => string; label: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  if (!rows.some((r) => r.value)) return <p className="adm-empty">در این بازه فروشی نبوده.</p>;
+  const every = rows.length > 16 ? Math.ceil(rows.length / 8) : 1;
+  return (
+    <div className="adm-cols-wrap">
+      <ol className="adm-cols" aria-label={label} style={{ minWidth: rows.length > 16 ? rows.length * 18 : undefined }}>
+        {rows.map((r, i) => (
+          <li key={`${r.name}-${i}`} title={`${r.name}: ${format(r.value)}${r.note ? ` — ${r.note}` : ""}`}>
+            <span className="adm-cols-bar" style={{ height: `${Math.max(r.value ? 3 : 0, (r.value / max) * 100)}%` }} aria-hidden />
+            <span className="adm-cols-label" aria-hidden>
+              {i % every === 0 ? r.name : ""}
+            </span>
+            <span className="adm-sr-only">
+              {r.name}: {format(r.value)}
+              {r.note ? `، ${r.note}` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

@@ -25,7 +25,7 @@ export function ReportsView(_props: SectionViewProps) {
       <div className="adm-page-head">
         <div>
           <h1>گزارش‌ها</h1>
-          <p>فروش ۱۲ ماه اخیر — فقط سفارش‌های پرداخت‌شده و لغونشده (مبلغ با هزینه‌ی ارسال).</p>
+          <p>فروش خالص ۱۲ ماه اخیر — مبلغ کالاها پس از تخفیف، بدون ارسال و مالیات؛ فقط سفارش‌های پرداخت‌شده و لغونشده.</p>
         </div>
       </div>
       <div className="adm-stat-grid">

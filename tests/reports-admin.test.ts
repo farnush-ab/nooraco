@@ -83,11 +83,3 @@ test("winback creates a personal code for that phone only", async () => {
   await assert.rejects(In.sendWinback({ phone: "09122220001", days: 400 }), /۱ تا ۹۰/);
 });
 
-test("dashboard alerts", async () => {
-  const before = (await Rp.dashboardAlerts()).today;
-  await order("09123330001", 0, 40_000);
-  const a = await Rp.dashboardAlerts();
-  assert.equal(a.today.orders, before.orders + 1);
-  assert.equal(a.today.revenue, before.revenue + 40_000);
-  assert.equal(typeof a.pendingOrders, "number");
-});

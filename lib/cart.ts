@@ -41,8 +41,25 @@ function snapshot(): CartEntry[] {
   return cache;
 }
 
+/* نسخه‌ای از سبد برای حساب مشتری (سبد رهاشده)؛ با تأخیر تا هر کلیک یک درخواست نباشد. مهمان: سرور نادیده می‌گیرد. */
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSync(lines: CartEntry[]) {
+  if (typeof window === "undefined" || typeof fetch !== "function") return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    void fetch("/api/cart/sync", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lines: quoteLines(lines) }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, 1500);
+}
+
 function write(next: CartEntry[]) {
   cache = next;
+  scheduleSync(next);
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {

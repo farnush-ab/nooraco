@@ -279,11 +279,14 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
       status: "pending",
       statusHistory: [{ status: "pending", at: now, by: "customer" }],
       walletUsed,
+      channel: me.customerType === "wholesale" ? "wholesale" : "retail",
     });
   } catch (err) {
     await releaseStock(reservedStock);
     throw err;
   }
+  /* سبد به سفارش تبدیل شد؛ دیگر «رهاشده» نیست */
+  await User.updateOne({ _id: me._id }, { $set: { cart: { lines: [], updatedAt: null } } }).catch(() => undefined);
 
   if (coupon && priced.couponApplied) {
     try {

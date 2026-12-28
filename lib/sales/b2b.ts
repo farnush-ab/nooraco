@@ -141,7 +141,7 @@ export interface SavedListT {
   updatedAt: string;
 }
 
-function listLines(raw: unknown): Required<LineInput>[] {
+function listLines(raw: unknown, allowEmpty = false): Required<LineInput>[] {
   const out: Required<LineInput>[] = [];
   for (const l of (Array.isArray(raw) ? raw : []).slice(0, MAX_LINES) as Partial<LineInput>[]) {
     const productId = String(l?.productId || "").trim().slice(0, 80);
@@ -151,8 +151,19 @@ function listLines(raw: unknown): Required<LineInput>[] {
     if (same) same.qty = Math.min(MAX_QTY, same.qty + qtyOf(l.qty));
     else out.push({ productId, variantId, qty: qtyOf(l.qty) });
   }
-  if (!out.length) throw new AdminError("فهرست خالی است", 400);
+  if (!out.length && !allowEmpty) throw new AdminError("فهرست خالی است", 400);
   return out;
+}
+
+/* ---------- سبد رهاشده ---------- */
+
+/** نسخه‌ای از سبد مرورگرِ مشتری واردشده در حسابش؛ مهمان چیزی ذخیره نمی‌کند. سبد خالی یعنی پاک کن. */
+export async function syncCart(c: Pick<Customer, "id"> | null, body: unknown): Promise<{ saved: boolean }> {
+  if (!c) return { saved: false };
+  const lines = listLines((body as { lines?: unknown })?.lines, true);
+  await ready();
+  await User.updateOne({ _id: c.id }, { $set: { cart: { lines, updatedAt: lines.length ? new Date() : null } } });
+  return { saved: true };
 }
 
 function listName(raw: unknown): string {

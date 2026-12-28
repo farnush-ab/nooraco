@@ -1,12 +1,9 @@
-/* گزارش‌های فروش و هشدارهای داشبورد. فروش = سفارش‌های پرداخت‌شده‌ی لغونشده. */
+/* گزارش‌های فروش. «فروش» همان تعریف داشبورد است: فروش خالص سفارش‌های پرداخت‌شده‌ی لغونشده (metrics-shared.ts). */
 import { getCatalogMeta } from "@/lib/catalog-server";
 import { Order } from "@/models/Order";
-import { PartRequest } from "@/models/PartRequest";
 import { Product } from "@/models/Product";
-import { User } from "@/models/User";
 import { ready } from "./common";
-
-const SOLD: Record<string, unknown> = { paymentStatus: "paid", status: { $ne: "cancelled" } };
+import { SOLD, orderNet } from "./metrics";
 
 /** کلید ماه شمسی «۱۴۰۵-۰۹» از تاریخ (به وقت تهران) */
 export function jalaliMonthKey(d: Date): string {
@@ -57,9 +54,10 @@ export async function salesReport(now = new Date()): Promise<SalesReport> {
   for (const o of docs) {
     const mm = monthMap.get(jalaliMonthKey(new Date(o.createdAt)));
     if (!mm) continue;
-    mm.revenue += o.total;
+    const net = orderNet(o);
+    mm.revenue += net;
     mm.orders += 1;
-    revenue += o.total;
+    revenue += net;
     count += 1;
     /* سهم هر قلم از تخفیف به نسبت مبلغش؛ تا جمع برندها با فروش کالا بخواند */
     const ratio = o.subtotal > 0 ? (o.subtotal - (o.discount?.amount || 0)) / o.subtotal : 1;
@@ -72,7 +70,7 @@ export async function salesReport(now = new Date()): Promise<SalesReport> {
     }
     const pname = o.address?.province || "تحویل حضوری";
     const p = provinces.get(pname) || { name: pname, revenue: 0, orders: 0 };
-    p.revenue += o.total;
+    p.revenue += net;
     p.orders += 1;
     provinces.set(pname, p);
   }
@@ -91,41 +89,5 @@ export async function salesReport(now = new Date()): Promise<SalesReport> {
     byBrand: [...brands.entries()].map(([name, rev]) => ({ name, revenue: rev })).sort(byRevenue),
     byProvince: [...provinces.values()].sort(byRevenue),
     totals: { revenue, orders: count, avg: count ? Math.round(revenue / count) : 0 },
-  };
-}
-
-export interface DashboardAlerts {
-  today: { orders: number; revenue: number };
-  pendingOrders: number;
-  payPending: number;
-  newPartRequests: number;
-  pendingWholesale: number;
-}
-
-/** شروع امروز به وقت تهران */
-function tehranDayStart(now = new Date()): Date {
-  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(now);
-  return new Date(`${ymd}T00:00:00+03:30`);
-}
-
-export async function dashboardAlerts(now = new Date()): Promise<DashboardAlerts> {
-  await ready();
-  const start = tehranDayStart(now);
-  const [today, pendingOrders, payPending, newPartRequests, pendingWholesale] = await Promise.all([
-    Order.aggregate<{ n: number; revenue: number }>([
-      { $match: { createdAt: { $gte: start }, status: { $ne: "cancelled" } } },
-      { $group: { _id: null, n: { $sum: 1 }, revenue: { $sum: { $cond: [{ $eq: ["$paymentStatus", "paid"] }, "$total", 0] } } } },
-    ]),
-    Order.countDocuments({ status: "pending", $or: [{ paymentStatus: "paid" }, { paymentMethod: "cod" }] }),
-    Order.countDocuments({ paymentMethod: "online", paymentStatus: { $ne: "paid" }, status: { $ne: "cancelled" }, "payAttempts.status": "pending" }),
-    PartRequest.countDocuments({ status: "new" }),
-    User.countDocuments({ "wholesaleRequest.status": "pending" }),
-  ]);
-  return {
-    today: { orders: today[0]?.n || 0, revenue: today[0]?.revenue || 0 },
-    pendingOrders,
-    payPending,
-    newPartRequests,
-    pendingWholesale,
   };
 }

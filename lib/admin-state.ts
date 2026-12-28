@@ -6,7 +6,6 @@ import { listFaqs, listPosts } from "@/lib/admin/content";
 import { listTeam, type TeamMember } from "@/lib/admin/team";
 import type { StaffUser } from "@/lib/admin-auth";
 import { Product } from "@/models/Product";
-import { dashboardAlerts, type DashboardAlerts } from "@/lib/admin/reports";
 import { User } from "@/models/User";
 import { pendingCount } from "@/lib/admin/approvals";
 
@@ -30,8 +29,6 @@ export interface AdminState {
   catalog?: CatalogMeta;
   /** همه‌ی مطالب (با پیش‌نویس‌ها) و سؤالات — برای نقش‌هایی که بخش محتوا را می‌بینند */
   content?: { posts: Post[]; faqs: Faq[] };
-  /** هشدارهای فروش داشبورد — برای نقش‌هایی که سفارش یا درخواست قطعه می‌بینند */
-  alerts?: DashboardAlerts;
   /** فقط برای کسی که بخش تیم را می‌بیند (مالک) */
   team?: TeamMember[];
   /** otp و blockedPhones فقط برای کسی که بخش «ورود و OTP» را می‌بیند */
@@ -75,7 +72,6 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     ...(canAccessSection(user.role, "content") ? { content: { posts: await listPosts(), faqs: await listFaqs() } } : {}),
     ...(canAccessSection(user.role, "team") ? { team: await listTeam() } : {}),
     ...(canAccessSection(user.role, "approvals") ? { pendingApprovals: await pendingCount() } : {}),
-    ...(canAccessSection(user.role, "orders") || canAccessSection(user.role, "part-requests") ? { alerts: await dashboardAlerts() } : {}),
     settings: {
       brand: settings.brand,
       features: settings.features,

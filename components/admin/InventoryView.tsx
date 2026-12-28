@@ -35,7 +35,11 @@ const labelsHref = (ids: string[]) => `/admin/labels?ids=${encodeURIComponent(id
 
 export function InventoryView({ state, reload }: SectionViewProps) {
   const canEdit = canMutate(state.me.role, "inventory");
-  const [tab, setTabRaw] = useState<Tab>("alerts");
+  /* ?view=stale از لینک داشبورد مستقیم همان زبانه را باز می‌کند */
+  const [tab, setTabRaw] = useState<Tab>(() => {
+    const v = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("view") || "";
+    return TABS.some((t) => t.id === v) ? (v as Tab) : "alerts";
+  });
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [days, setDays] = useState(60);

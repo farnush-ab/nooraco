@@ -78,10 +78,18 @@ export async function migratePartRequestStatuses(): Promise<void> {
   await PartRequest.collection.updateMany({ source: { $exists: false } }, { $set: { source: "site" } });
 }
 
+/** سفارش‌های قدیمی گروه نداشتند: اگر قیمت عمده خورده، عمده؛ بقیه خرده‌فروشی */
+export async function migrateOrderChannels(): Promise<void> {
+  const { Order } = await import("@/models/Order");
+  await Order.collection.updateMany({ channel: { $exists: false }, "items.priceKind": "wholesale" }, { $set: { channel: "wholesale" } });
+  await Order.collection.updateMany({ channel: { $exists: false } }, { $set: { channel: "retail" } });
+}
+
 const SCHEMA_JOBS: OneTimeJob[] = [
   { id: "schema:roles-v3", run: migrateLegacyRoles },
   { id: "schema:machine-brands-v3", run: migrateMachineBrands },
   { id: "schema:part-request-status-v3", run: migratePartRequestStatuses },
+  { id: "schema:order-channel-v3", run: migrateOrderChannels },
 ];
 
 /** مهاجرت‌های ساختاری؛ برخلاف درون‌ریزی کاتالوگ در تست هم اجرا می‌شوند */
