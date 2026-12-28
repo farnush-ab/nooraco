@@ -8,7 +8,8 @@ import { ORDER_STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, canPayOnline, t
 import { pageTitle, primary, secondary } from "./styles";
 import { fa, faDate, toman } from "./format";
 
-const STEPS: OrderStatus[] = ["pending", "confirmed", "packing", "shipped", "delivered"];
+/* سند ۳.۰: بسته‌بندی مرحله‌ی جدا نیست؛ سفارش قدیمیِ «بسته‌بندی» روی «تأیید» نشان داده می‌شود */
+const STEPS: OrderStatus[] = ["pending", "confirmed", "shipped", "delivered"];
 
 export default function OrderView({ order: o, owner, token, pay, placed }: { order: PublicOrder; owner: boolean; token: string; pay: string; placed: boolean }) {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function OrderView({ order: o, owner, token, pay, placed }: { ord
     }
   }
 
-  const step = STEPS.indexOf(o.status);
+  const step = STEPS.indexOf(o.status === "packing" ? "confirmed" : o.status);
   const cancelled = o.status === "cancelled";
   const canCancel = owner && o.status === "pending" && (o.paymentStatus !== "paid" || o.paymentMethod === "wallet");
 

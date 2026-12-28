@@ -229,7 +229,7 @@ const partsCheck: Check = async (page, width) => {
   await page.locator('input[type=file]').setInputFiles(require("node:path").join(__dirname, "..", "fixtures", "logo.png"));
   await page.getByRole("img", { name: "عکس قطعه" }).waitFor();
   await page.getByRole("button", { name: "ثبت درخواست" }).click();
-  await shown(page, /درخواست R\d+ ثبت شد/).waitFor();
+  await shown(page, /کد پیگیری: R\d+/).waitFor();
   await expectNoHorizontalScroll(page, label);
 };
 

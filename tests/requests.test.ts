@@ -82,7 +82,8 @@ test("decideWholesale: percent 1..50, approval gives the discount on the next or
   await R.requestWholesale(r, { shopName: "مغازه", city: "یزد" });
 });
 
-test("part requests: at most 3 open, 10 a day; answer and close", async () => {
+test("part requests: at most 3 open, 10 a day; a quoted one frees a slot", async () => {
+  const P = await import("../lib/admin/part-requests");
   const c = await customer();
   assert.match((await fail(R.createPartRequest(c, { machine: "", description: "", images: [] })))?.message || "", /شرح/);
   const bad = await fail(R.createPartRequest(c, { machine: "JUKI", description: "پایه", images: ["/api/media/products/1700000000000-abcdef012345.png"] }));
@@ -93,14 +94,17 @@ test("part requests: at most 3 open, 10 a day; answer and close", async () => {
   await R.createPartRequest(c, { machine: "", description: "دو", images: [] });
   await R.createPartRequest(c, { machine: "", description: "سه", images: [] });
   assert.match((await fail(R.createPartRequest(c, { machine: "", description: "چهار", images: [] })))?.message || "", /هنوز در حال بررسی/);
-  const answered = await R.answerPartRequest(first.no, "موجود است؛ کد DT-3", staff);
-  assert.deepEqual([answered.status, answered.answer, answered.answeredBy], ["answered", "موجود است؛ کد DT-3", "مدیر"]);
+  const answered = await P.partRequestAction(first.no, { action: "answer", answer: "موجود است؛ کد DT-3" }, staff);
+  assert.deepEqual([answered.status, answered.answer, answered.answeredBy], ["quoted", "موجود است؛ کد DT-3", "مدیر"]);
+  /* «قیمت اعلام شد» هنوز باز است: جای تازه فقط با بستن آزاد می‌شود */
+  assert.match((await fail(R.createPartRequest(c, { machine: "", description: "چهار", images: [] })))?.message || "", /هنوز در حال بررسی/);
+  await P.partRequestAction(first.no, { action: "close" }, staff);
   await R.createPartRequest(c, { machine: "", description: "چهار", images: [] });
   const mine = await R.listPartRequestsForUser(c);
   assert.equal(mine.length, 4);
-  await R.closePartRequest(mine[0].no, staff);
-  assert.equal((await fail(R.answerPartRequest("R999999", "x", staff)))?.status, 404);
-  assert.match((await fail(R.answerPartRequest(first.no, "", staff)))?.message || "", /پاسخ/);
+  assert.equal(mine.find((m) => m.no === first.no)?.statusLabel, "بسته شد");
+  assert.equal((await fail(P.partRequestAction("R999999", { action: "close" }, staff)))?.status, 404);
+  assert.match((await fail(P.partRequestAction(mine[0].no, { action: "answer", answer: "" }, staff)))?.message || "", /پیام به مشتری/);
 });
 
 test("customer upload: only part-request photos, real images, rate limited", async () => {

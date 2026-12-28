@@ -3,11 +3,10 @@ import { AdminError } from "@/lib/admin-error";
 import { normalizePhone, toEnDigits } from "@/lib/phone";
 import { escapeRegex, normalizeFaText } from "@/lib/text";
 import { Order } from "@/models/Order";
-import { PartRequest, PART_REQUEST_STATUSES, type PartRequestStatus } from "@/models/PartRequest";
 import { User, type SavedAddress, type UserDoc, type WholesaleRequest } from "@/models/User";
 import { toPublicOrder } from "@/lib/sales/orders";
 import type { PublicOrder } from "@/lib/sales/order-types";
-import { answerPartRequest, closePartRequest, decideWholesale, type PublicPartRequest } from "@/lib/sales/requests";
+import { decideWholesale } from "@/lib/sales/requests";
 import { getStoreSettings } from "@/lib/catalog-server";
 import { notify } from "@/lib/sms";
 import { needsApproval, type StaffRole } from "@/lib/roles";
@@ -199,40 +198,5 @@ export async function customerAction(rawPhone: string, raw: unknown, actor: { ph
   return { customer: await customerDetail(rawPhone), pending };
 }
 
-/* ---------- درخواست قطعه ---------- */
-
-export async function listPartRequests(query: { status?: string; page?: number; pageSize?: number }) {
-  await ready();
-  const pageSize = Math.min(100, Math.max(1, Math.floor(Number(query.pageSize) || 20)));
-  const page = Math.max(1, Math.floor(Number(query.page) || 1));
-  const status = (PART_REQUEST_STATUSES as readonly string[]).includes(query.status || "") ? (query.status as PartRequestStatus) : null;
-  const filter = status ? { status } : {};
-  const [docs, total, counts] = await Promise.all([
-    PartRequest.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
-    PartRequest.countDocuments(filter),
-    PartRequest.aggregate<{ _id: PartRequestStatus; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
-  ]);
-  const items: PublicPartRequest[] = docs.map((d) => ({
-    no: d.no,
-    name: d.name || "",
-    phone: d.phone,
-    machine: d.machine || "",
-    description: d.description,
-    images: [...(d.images || [])],
-    status: d.status,
-    answer: d.answer || "",
-    answeredBy: d.answeredBy || "",
-    answeredAt: d.answeredAt ? new Date(d.answeredAt).toISOString() : null,
-    createdAt: (d.createdAt || new Date()).toISOString(),
-  }));
-  return { items, total, page, pageSize, counts: Object.fromEntries(counts.map((c) => [c._id, c.n])) as Partial<Record<PartRequestStatus, number>> };
-}
-
-/** { action: "answer", answer } | { action: "close" } */
-export async function partRequestAction(no: string, raw: unknown, actor: { phone: string; name?: string }): Promise<PublicPartRequest> {
-  await ready();
-  const input = asInput(raw);
-  if (input.action === "answer") return answerPartRequest(no, input.answer, actor);
-  if (input.action === "close") return closePartRequest(no, actor);
-  throw new AdminError("عملیات نامعتبر است", 400);
-}
+/* درخواست قطعه به lib/admin/part-requests.ts رفت؛ همین نام‌ها برای سازگاری */
+export { listPartRequests, partRequestAction } from "./part-requests";

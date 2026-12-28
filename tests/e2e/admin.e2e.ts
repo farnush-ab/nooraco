@@ -507,13 +507,42 @@ const partRequestsCheck: Check = async (page, width) => {
   assert.equal(await panelTitle(page), "درخواست قطعه", label);
   await visible(page, `دندانه‌ی سه‌میلی ${width}`).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "ثبت پاسخ و پیامک" }).click();
-  await dialog.getByText(/پاسخ را وارد کنید/).waitFor();
-  await dialog.getByLabel("پاسخ").fill("موجود است؛ کد DT-3");
-  await dialog.getByRole("button", { name: "ثبت پاسخ و پیامک" }).click();
-  await expectToast(page, "پاسخ ثبت شد");
-  await page.getByRole("tab", { name: /پاسخ‌داده/ }).click();
+  /* بررسی → مسئول خودکار */
+  await dialog.getByLabel("وضعیت تازه").selectOption("reviewing");
+  await dialog.getByRole("button", { name: "ثبت «در حال بررسی»" }).click();
+  await expectToast(page, "وضعیت: در حال بررسی");
+  assert.equal(await dialog.getByLabel("مسئول", { exact: true }).inputValue(), "09120004444", `${label}: first step assigns me`);
+  /* اعلام قیمت بی پیام → خطا؛ با پیام → پیامک */
+  await dialog.getByLabel("وضعیت تازه").selectOption("quoted");
+  await dialog.getByRole("button", { name: "ثبت «قیمت اعلام شد»" }).click();
+  await dialog.locator(".adm-form-error").waitFor();
+  assert.match(await dialog.locator(".adm-form-error").innerText(), /پیام به مشتری/, `${label}: quote needs a message`);
+  await dialog.getByLabel("پیام به مشتری").fill("موجود است؛ کد DT-3");
+  await dialog.getByLabel(/قیمت اعلام‌شده/).fill("120000");
+  await dialog.getByText("۱۲۰٬۰۰۰ تومان").first().waitFor();
+  await dialog.getByRole("button", { name: "ثبت «قیمت اعلام شد»" }).click();
+  await expectToast(page, "قیمت اعلام شد و پیامک رفت");
+  /* خلاصه‌ی واتساپ در خط زمانی */
+  await dialog.getByRole("radio", { name: "خلاصه‌ی واتساپ" }).click();
+  await dialog.getByLabel("متن", { exact: true }).fill(`عکس پلاک را فرستاد ${width}`);
+  await dialog.getByRole("button", { name: "ثبت در خط زمانی" }).click();
+  await expectToast(page, "ثبت شد");
+  await dialog.getByText(`عکس پلاک را فرستاد ${width}`).waitFor();
+  assert.match(String(await dialog.getByRole("link", { name: "پیام در واتساپ" }).getAttribute("href")), /^https:\/\/wa\.me\/98913777/, `${label}: wa.me link`);
+  await expectNoHorizontalScroll(page, `${label} sheet`);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: /قیمت اعلام شد/ }).click();
   await visible(page, `دندانه‌ی سه‌میلی ${width}`).waitFor();
+
+  /* ثبت دستی از واتساپ */
+  await page.getByRole("button", { name: "ثبت از واتساپ یا تلفن" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("موبایل مشتری").fill(width === 390 ? "09351110390" : "09351111280");
+  await form.getByLabel("چه قطعه‌ای می‌خواهد؟").fill(`ماکوی فلزی ${width}`);
+  await form.getByLabel("خلاصه‌ی گفت‌وگوی واتساپ").fill("مدل چرخ را نمی‌دانست");
+  await form.getByRole("button", { name: "ثبت درخواست" }).click();
+  await expectToast(page, /درخواست R\d+ ثبت شد/);
+  await page.getByRole("dialog").getByText("مدل چرخ را نمی‌دانست").waitFor();
   await expectNoHorizontalScroll(page, label);
 };
 

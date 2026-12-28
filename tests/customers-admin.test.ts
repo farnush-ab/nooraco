@@ -87,15 +87,65 @@ test("wholesale suggestion follows the store rule and only lists retail customer
   await setSettings({ wholesale: { minOrders: 0, minSpend: 0 } });
 });
 
-test("part requests inbox: counts by status, answer and close", async () => {
+test("part requests inbox: six statuses, assignee, timeline, WhatsApp intake", async () => {
   const R = await import("../lib/sales/requests");
   const H = await import("../lib/sales/http");
-  const c = await H.customerFromSession({ user: { id: (await makeCustomer()).id } });
-  const r = await R.createPartRequest(c, { machine: "JUKI", description: "دندانه", images: [] });
+  const P = await import("../lib/admin/part-requests");
+  const O = await import("../lib/sales/orders");
+  const { User } = await import("../models/User");
+  const owner = { phone: "09120000001", name: "مدیر", role: "owner" };
+  await User.updateOne({ phone: "09120000077" }, { $set: { phone: "09120000077", name: "انبار علی", role: "warehouse", staffActive: true } }, { upsert: true });
+  const u = await makeCustomer({ name: "کارگاه نو" });
+  const c = await H.customerFromSession({ user: { id: u.id } });
+  const r = await R.createPartRequest(c, { machine: "JACK A5-AMH", description: "دندانه", images: [] });
   const list = await A.listPartRequests({ status: "new" });
   assert.equal(list.items[0].no, r.no);
-  assert.equal(list.counts.new, 1);
-  assert.equal((await A.partRequestAction(r.no, { action: "answer", answer: "موجود است" }, staff)).status, "answered");
-  assert.equal((await A.partRequestAction(r.no, { action: "close" }, staff)).status, "closed");
+  assert.ok((list.counts.new || 0) >= 1 && (list.counts.open || 0) >= 1);
+  assert.ok(list.staff.some((s) => s.phone === "09120000077"), "warehouse can be assigned");
+
+  /* اولین قدم، مسئول را هم تعیین می‌کند */
+  const rev = await P.partRequestAction(r.no, { action: "status", status: "reviewing" }, owner);
+  assert.deepEqual([rev.status, rev.staffLabel, rev.assignee.phone], ["reviewing", "در حال بررسی", owner.phone]);
+  await assert.rejects(P.partRequestAction(r.no, { action: "status", status: "reviewing" }, owner), /تغییری نکرده/);
+  const assigned = await P.partRequestAction(r.no, { action: "assign", phone: "09120000077" }, owner);
+  assert.equal(assigned.assignee.name, "انبار علی");
+  await assert.rejects(P.partRequestAction(r.no, { action: "assign", phone: "09121112222" }, owner), /عضو تیم/);
+  assert.equal((await A.listPartRequests({ status: "open", mine: "09120000077" })).items[0].no, r.no);
+
+  const id = await P.partRequestAction(r.no, { action: "status", status: "identified", productId: "t-belt" }, owner);
+  assert.equal(id.productId, "t-belt");
+  await assert.rejects(P.partRequestAction(r.no, { action: "status", status: "identified", productId: "nope" }, owner), /پیدا نشد/);
+  const quoted = await P.partRequestAction(r.no, { action: "status", status: "quoted", answer: "موجود است", quotedPrice: "۱۲۰٬۰۰۰" }, owner);
+  assert.deepEqual([quoted.quotedPrice, quoted.answer], [120_000, "موجود است"]);
+  await assert.rejects(P.partRequestAction(r.no, { action: "status", status: "ordered", orderNo: "N000" }, owner), /پیدا نشد/);
+  const order = await O.createOrder({ lines: [{ productId: "t-belt", qty: 1 }], shippingMethod: "pickup", pay: "cod" }, u);
+  const done = await P.partRequestAction(r.no, { action: "status", status: "ordered", orderNo: order.orderNo.toLowerCase() }, owner);
+  assert.equal(done.orderNo, order.orderNo);
+  const noted = await P.partRequestAction(r.no, { action: "note", kind: "whatsapp", text: "عکس پلاک چرخ را فرستاد" }, owner);
+  assert.deepEqual(
+    noted.timeline.map((t) => t.kind),
+    ["created", "status", "assign", "status", "status", "status", "whatsapp"]
+  );
+  /* مشتری برچسب خودش را می‌بیند، نه یادداشت‌ها */
+  const mine = (await R.listPartRequestsForUser(c)).find((x) => x.no === r.no)!;
+  assert.equal(mine.statusLabel, "سفارش ثبت شد");
+  assert.equal("timeline" in mine, false);
   await assert.rejects(A.partRequestAction(r.no, { action: "x" }, staff), /نامعتبر/);
+});
+
+test("staff intake from WhatsApp links to an existing account by phone", async () => {
+  const P = await import("../lib/admin/part-requests");
+  const R = await import("../lib/sales/requests");
+  const H = await import("../lib/sales/http");
+  const owner = { phone: "09120000001", name: "مدیر", role: "owner" };
+  const u = await makeCustomer({ name: "خیاطی واتساپی" });
+  await assert.rejects(P.createStaffPartRequest(owner, { source: "site", phone: u.phone, description: "x" }), /منبع/);
+  await assert.rejects(P.createStaffPartRequest(owner, { source: "whatsapp", phone: "12", description: "x" }), /موبایل/);
+  const r = await P.createStaffPartRequest(owner, { source: "whatsapp", phone: u.phone, machine: "JUKI", description: "ماکو", summary: "گفت ماکوی فلزی می‌خواهد" });
+  assert.deepEqual([r.source, r.hasAccount, r.name, r.assignee.phone], ["whatsapp", true, "خیاطی واتساپی", owner.phone]);
+  assert.deepEqual(r.timeline.map((t) => t.kind), ["created", "whatsapp"]);
+  const c = await H.customerFromSession({ user: { id: u.id } });
+  assert.ok((await R.listPartRequestsForUser(c)).some((x) => x.no === r.no), "customer sees it in the account");
+  const guest = await P.createStaffPartRequest(owner, { source: "phone", phone: "09351234567", description: "سوزن" });
+  assert.equal(guest.hasAccount, false);
 });

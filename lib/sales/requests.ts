@@ -9,7 +9,8 @@ import { normalizePhone, toEnDigits } from "@/lib/phone";
 import { notify } from "@/lib/sms";
 import { normalizeFaText } from "@/lib/text";
 import { Counter } from "@/models/Counter";
-import { PartRequest, type PartRequestDoc, type PartRequestStatus } from "@/models/PartRequest";
+import { OPEN_PART_REQUEST_STATUSES, PART_REQUEST_CUSTOMER_LABEL, isPartRequestStatus, type PartRequestStatus } from "@/lib/part-request-types";
+import { PartRequest, type PartRequestDoc } from "@/models/PartRequest";
 import { User } from "@/models/User";
 import type { Customer } from "./http";
 
@@ -73,6 +74,7 @@ export async function decideWholesale(rawPhone: string, raw: unknown, actor: Act
 export const MAX_OPEN_PART_REQUESTS = 3;
 export const MAX_PART_REQUESTS_PER_DAY = 10;
 
+/** آنچه مشتری از درخواستش می‌بیند (یادداشت‌های داخلی و مسئول نه) */
 export interface PublicPartRequest {
   no: string;
   name: string;
@@ -81,13 +83,18 @@ export interface PublicPartRequest {
   description: string;
   images: string[];
   status: PartRequestStatus;
+  statusLabel: string;
   answer: string;
   answeredBy: string;
   answeredAt: string | null;
+  productId: string;
+  quotedPrice: number | null;
+  orderNo: string;
   createdAt: string;
 }
 
-function toPublic(d: PartRequestDoc & { _id: Types.ObjectId }): PublicPartRequest {
+export function toPublicPartRequest(d: PartRequestDoc & { _id: Types.ObjectId }): PublicPartRequest {
+  const status = isPartRequestStatus(d.status) ? d.status : "quoted";
   return {
     no: d.no,
     name: d.name || "",
@@ -95,69 +102,60 @@ function toPublic(d: PartRequestDoc & { _id: Types.ObjectId }): PublicPartReques
     machine: d.machine || "",
     description: d.description,
     images: [...(d.images || [])],
-    status: d.status,
+    status,
+    statusLabel: PART_REQUEST_CUSTOMER_LABEL[status],
     answer: d.answer || "",
     answeredBy: d.answeredBy || "",
     answeredAt: d.answeredAt ? new Date(d.answeredAt).toISOString() : null,
+    productId: d.productId || "",
+    quotedPrice: typeof d.quotedPrice === "number" ? d.quotedPrice : null,
+    orderNo: d.orderNo || "",
     createdAt: (d.createdAt || new Date()).toISOString(),
   };
+}
+
+/** کد پیگیری تازه: R100001 */
+export async function nextPartRequestNo(): Promise<string> {
+  const counter = await Counter.findOneAndUpdate({ key: "part-request" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
+  return `R${100000 + counter.seq}`;
+}
+
+export function partRequestImages(raw: unknown): string[] {
+  const images = Array.isArray(raw) ? raw : [];
+  if (images.length > 3) throw bad("حداکثر ۳ عکس");
+  if (!images.every((u) => isMediaUrl(u, "requests"))) throw bad("عکس نامعتبر است؛ دوباره بارگذاری کنید");
+  return images as string[];
 }
 
 export async function createPartRequest(c: Customer, raw: unknown): Promise<PublicPartRequest> {
   const input = asInput(raw);
   const description = text(input.description, 1000, "شرح قطعه", true);
   const machine = text(input.machine, 80, "مدل چرخ");
-  const images = Array.isArray(input.images) ? input.images : [];
-  if (images.length > 3) throw bad("حداکثر ۳ عکس");
-  if (!images.every((u) => isMediaUrl(u, "requests"))) throw bad("عکس نامعتبر است؛ دوباره بارگذاری کنید");
+  const images = partRequestImages(input.images);
   await dbConnect();
-  const open = await PartRequest.countDocuments({ userId: c.id, status: "new" });
+  const open = await PartRequest.countDocuments({ userId: c.id, status: { $in: OPEN_PART_REQUEST_STATUSES } });
   if (open >= MAX_OPEN_PART_REQUESTS) throw bad("درخواست‌های قبلی‌تان هنوز در حال بررسی‌اند؛ بعد از پاسخ، درخواست تازه بدهید");
   const today = await PartRequest.countDocuments({ userId: c.id, createdAt: { $gte: new Date(Date.now() - 86_400_000) } });
   if (today >= MAX_PART_REQUESTS_PER_DAY) throw bad("امروز درخواست زیادی ثبت کرده‌اید؛ فردا دوباره تلاش کنید", 429);
-  const counter = await Counter.findOneAndUpdate({ key: "part-request" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
   const doc = await PartRequest.create({
-    no: `R${100000 + counter.seq}`,
+    no: await nextPartRequestNo(),
     userId: c.id,
     name: c.name || "",
     phone: c.phone,
     machine,
     description,
-    images: images as string[],
+    images,
+    source: "site",
+    timeline: [{ at: new Date(), by: c.name || c.phone, kind: "created", text: "از فرم سایت" }],
   });
-  return toPublic(doc);
+  return toPublicPartRequest(doc);
 }
 
+/** درخواست‌های مشتری: هم آن‌هایی که خودش فرستاده، هم آن‌هایی که تیم با شماره‌اش ثبت کرده */
 export async function listPartRequestsForUser(c: Customer): Promise<PublicPartRequest[]> {
   await dbConnect();
-  const docs = await PartRequest.find({ userId: c.id }).sort({ createdAt: -1 }).limit(50);
-  return docs.map(toPublic);
-}
-
-/** پاسخ به درخواست قطعه (برای پنل ۳ب)؛ پیامک به مشتری */
-export async function answerPartRequest(no: string, rawAnswer: unknown, actor: Actor): Promise<PublicPartRequest> {
-  const answer = text(rawAnswer, 1000, "پاسخ", true);
-  await dbConnect();
-  const doc = await PartRequest.findOneAndUpdate(
-    { no: String(no || "") },
-    { $set: { status: "answered", answer, answeredBy: actor.name || actor.phone, answeredAt: new Date() } },
-    { returnDocument: "after" }
-  );
-  if (!doc) throw bad("درخواست پیدا نشد", 404);
-  const base = (process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
-  void notify("partRequestAnswered", doc.phone, { no: doc.no, link: `${base}/account/requests` });
-  return toPublic(doc);
-}
-
-export async function closePartRequest(no: string, actor: Actor): Promise<PublicPartRequest> {
-  await dbConnect();
-  const doc = await PartRequest.findOneAndUpdate(
-    { no: String(no || "") },
-    { $set: { status: "closed", answeredBy: actor.name || actor.phone } },
-    { returnDocument: "after" }
-  );
-  if (!doc) throw bad("درخواست پیدا نشد", 404);
-  return toPublic(doc);
+  const docs = await PartRequest.find({ $or: [{ userId: c.id }, { phone: c.phone }] }).sort({ createdAt: -1 }).limit(50);
+  return docs.map(toPublicPartRequest);
 }
 
 /* ---------- آپلود عکس مشتری ---------- */

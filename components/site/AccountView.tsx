@@ -243,11 +243,35 @@ export default function AccountView({ data, walletResult }: { data: AccountData;
           {requests.length ? (
             <ul className="mt-3 grid gap-3 text-sm">
               {requests.map((r) => (
-                <li key={r.no}>
-                  <span className="text-ink-900">{r.description.slice(0, 60)}</span>
-                  <span className="block text-xs text-ink-900/60">
-                    {r.status === "new" ? "در حال بررسی" : r.status === "answered" ? `پاسخ: ${r.answer}` : "بسته شد"}
+                <li key={r.no} className="rounded-xl border border-line bg-white p-3">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-ink-900">{r.description.slice(0, 60)}</span>
+                    <span className="rounded-full bg-ink-900/5 px-2.5 py-0.5 text-[11px] text-ink-900">{r.statusLabel}</span>
                   </span>
+                  <span className="mt-1 block text-xs text-ink-900/60">
+                    کد پیگیری <span dir="ltr">{r.no}</span> · {faDate(r.createdAt)}
+                    {r.machine ? ` · ${r.machine}` : ""}
+                  </span>
+                  {r.answer ? (
+                    <span className="mt-2 block text-xs leading-6 text-ink-900">
+                      {r.answer}
+                      {r.quotedPrice !== null ? ` — ${toman(r.quotedPrice)}` : ""}
+                    </span>
+                  ) : null}
+                  {r.productId || r.orderNo ? (
+                    <span className="mt-1 flex flex-wrap gap-3 text-xs">
+                      {r.productId ? (
+                        <a href={`/product/${r.productId}`} className="hover-line text-ink-900">
+                          دیدن قطعه
+                        </a>
+                      ) : null}
+                      {r.orderNo ? (
+                        <a href={`/account/orders/${r.orderNo}`} className="hover-line text-ink-900">
+                          سفارش <span dir="ltr">{r.orderNo}</span>
+                        </a>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { field, primary } from "./styles";
 
-export default function PartRequestForm({ initialMachine = "" }: { initialMachine?: string } = {}) {
+export default function PartRequestForm({ initialMachine = "", whatsapp = "" }: { initialMachine?: string; whatsapp?: string } = {}) {
   const [machine, setMachine] = useState(initialMachine.slice(0, 80));
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -48,7 +48,9 @@ export default function PartRequestForm({ initialMachine = "" }: { initialMachin
   if (done) {
     return (
       <div className="mt-8 rounded-2xl border border-line bg-ink-50 p-8 text-center" role="status">
-        <p className="text-base text-ink-900">درخواست {done} ثبت شد.</p>
+        <p className="text-base text-ink-900">
+          درخواست ثبت شد. کد پیگیری: <span dir="ltr">{done}</span>
+        </p>
         <p className="mt-2 text-sm text-ink-900/70">نتیجه را پیامک می‌کنیم و در حساب شما هم دیده می‌شود.</p>
         <a href="/account" className={`${primary} mt-6`}>
           حساب من
@@ -112,6 +114,20 @@ export default function PartRequestForm({ initialMachine = "" }: { initialMachin
       <button type="submit" className={primary} disabled={busy}>
         ثبت درخواست
       </button>
+      {whatsapp ? (
+        <p className="-mt-2 text-center text-xs text-ink-900/60">
+          راحت‌ترید؟{" "}
+          <a
+            href={`${whatsapp}?text=${encodeURIComponent(["سلام، درخواست قطعه دارم.", machine ? `مدل چرخ: ${machine}` : "", description ? `قطعه: ${description}` : ""].filter(Boolean).join("\n"))}`}
+            target="_blank"
+            rel="noreferrer"
+            className="hover-line text-ink-900"
+          >
+            همین را در واتساپ بفرستید
+          </a>{" "}
+          و عکس را همان‌جا بگذارید.
+        </p>
+      ) : null}
     </form>
   );
 }

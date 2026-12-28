@@ -71,9 +71,17 @@ export async function migrateMachineBrands(): Promise<void> {
   }
 }
 
+/** درخواست قطعه: «پاسخ‌داده»ی نسخه‌ی قبل همان «قیمت اعلام شد» است؛ منبع همه فرم سایت */
+export async function migratePartRequestStatuses(): Promise<void> {
+  const { PartRequest } = await import("@/models/PartRequest");
+  await PartRequest.collection.updateMany({ status: "answered" }, { $set: { status: "quoted" } });
+  await PartRequest.collection.updateMany({ source: { $exists: false } }, { $set: { source: "site" } });
+}
+
 const SCHEMA_JOBS: OneTimeJob[] = [
   { id: "schema:roles-v3", run: migrateLegacyRoles },
   { id: "schema:machine-brands-v3", run: migrateMachineBrands },
+  { id: "schema:part-request-status-v3", run: migratePartRequestStatuses },
 ];
 
 /** مهاجرت‌های ساختاری؛ برخلاف درون‌ریزی کاتالوگ در تست هم اجرا می‌شوند */
