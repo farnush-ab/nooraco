@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
+import { addLinesToCart, fillMessage } from "@/lib/cart-fill";
 import { ORDER_STATUS_LABEL, PAY_METHOD_LABEL, PAY_STATUS_LABEL, canPayOnline, type OrderStatus, type PublicOrder } from "@/lib/sales/order-types";
 import { pageTitle, primary, secondary } from "./styles";
 import { fa, faDate, toman } from "./format";
@@ -12,7 +13,7 @@ const STEPS: OrderStatus[] = ["pending", "confirmed", "packing", "shipped", "del
 export default function OrderView({ order: o, owner, token, pay, placed }: { order: PublicOrder; owner: boolean; token: string; pay: string; placed: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean; cart?: boolean } | null>(
     placed
       ? { text: "سفارش ثبت شد. وضعیت را با پیامک هم خبر می‌دهیم." }
       : pay === "ok" || o.paymentStatus === "paid"
@@ -59,6 +60,11 @@ export default function OrderView({ order: o, owner, token, pay, placed }: { ord
       {msg ? (
         <p role="status" className={`mt-4 rounded-xl px-4 py-3 text-sm ${msg.bad ? "bg-red-50 text-red-800" : "bg-ink-50 text-ink-900"}`}>
           {msg.text}
+          {msg.cart ? (
+            <a href="/cart" className="hover-line ms-2 font-medium">
+              رفتن به سبد
+            </a>
+          ) : null}
         </p>
       ) : null}
 
@@ -110,6 +116,12 @@ export default function OrderView({ order: o, owner, token, pay, placed }: { ord
             <div className="flex justify-between text-ink-800">
               <dt>{o.discount.kind === "wholesale" ? `تخفیف عمده ${fa(o.discount.percent)}٪` : `کد ${o.discount.code}`}</dt>
               <dd>−{toman(o.discount.amount)}</dd>
+            </div>
+          ) : null}
+          {o.tax ? (
+            <div className="flex justify-between">
+              <dt className="text-ink-900/60">مالیات ({fa(o.taxPercent)}٪)</dt>
+              <dd>{toman(o.tax)}</dd>
             </div>
           ) : null}
           <div className="flex justify-between">
@@ -175,6 +187,21 @@ export default function OrderView({ order: o, owner, token, pay, placed }: { ord
             }
           >
             بررسی دوباره‌ی پرداخت
+          </button>
+        ) : null}
+        {owner ? (
+          <button
+            type="button"
+            className={secondary}
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const r = await addLinesToCart(o.items.map((it) => ({ productId: it.productId, variantId: it.variantId, qty: it.qty })));
+                setMsg({ text: `${fillMessage(r)}.`, bad: !r.added, cart: r.added > 0 });
+              })
+            }
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden /> خرید دوباره
           </button>
         ) : null}
         {canCancel ? (

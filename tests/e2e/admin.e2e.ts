@@ -267,6 +267,22 @@ const settingsCheck: Check = async (page, width, { base }) => {
   await page.locator(".adm-maintenance-banner").waitFor({ state: "detached", timeout: 15_000 });
   await expectNoHorizontalScroll(page, label);
 
+  /* مالیات: پیش‌نمایش زنده، ذخیره، و برگرداندن (بقیه‌ی تست‌ها با مالیات خاموش‌اند) */
+  const taxSwitch = page.getByRole("switch", { name: "مالیات به فاکتور اضافه شود" });
+  await taxSwitch.click();
+  await page.getByLabel("درصد", { exact: true }).fill("۹");
+  await page.getByText("برای ۱٬۰۰۰٬۰۰۰ تومان کالا: ۹۰٬۰۰۰ تومان").waitFor();
+  await page.getByRole("button", { name: "ذخیره‌ی مالیات" }).click();
+  await expectToast(page, "ذخیره شد");
+  await taxSwitch.click();
+  await page.getByRole("button", { name: "ذخیره‌ی مالیات" }).click();
+  await expectToast(page, "ذخیره شد");
+  await page.getByText("خاموش است").waitFor();
+
+  await page.getByLabel("دست‌کم تعداد سفارش پرداخت‌شده").fill("3");
+  await page.getByRole("button", { name: "ذخیره‌ی قاعده" }).click();
+  await expectToast(page, "ذخیره شد");
+
   await page.goto(`${base}/admin?s=dashboard`, { waitUntil: "domcontentloaded" });
   await visible(page, phone).waitFor({ timeout: 30_000 });
 };
@@ -369,9 +385,14 @@ const couponsCheck: Check = async (page, width) => {
   await dialog.getByLabel("کد", { exact: true }).fill(code);
   await dialog.getByLabel("درصد تخفیف").fill("۱۵");
   await dialog.getByLabel("سقف استفاده‌ی کل").fill("100");
+  /* فقط روی یک کالای مشخص */
+  await dialog.getByLabel("کالاهای مشخص").fill("سوزن");
+  await dialog.getByRole("list", { name: "نتیجه‌ها" }).getByRole("button", { name: /سوزن DBx1/ }).first().click();
+  await dialog.getByRole("button", { name: /^برداشتن سوزن DBx1/ }).waitFor();
   await expectNoHorizontalScroll(page, `${label} form`);
   await dialog.getByRole("button", { name: "ذخیره" }).click();
   await expectToast(page, "ذخیره شد");
+  await visible(page, /فقط ۱ کالا/).waitFor();
   await visible(page, code).click();
   await page.getByRole("dialog").getByRole("button", { name: "حذف" }).click();
   await page.getByRole("dialog").last().getByRole("button", { name: "حذف", exact: true }).click();
@@ -464,17 +485,18 @@ const labelsCheck: Check = async (page, width) => {
 const customersCheck: Check = async (page, width) => {
   const label = `/admin?s=customers@${width}`;
   assert.equal(await panelTitle(page), "مشتریان", label);
-  await page.getByRole("tab", { name: /منتظر تأیید عمده/ }).click();
+  await page.getByRole("tab", { name: /درخواست عمده/ }).click();
   await visible(page, `کارگاه‌دار ${width}`).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText(`تولیدی ${width}`).first().waitFor();
   await expectNoHorizontalScroll(page, `${label} sheet`);
+  await dialog.getByRole("radio", { name: "عمده" }).click();
   await dialog.getByLabel("درصد تخفیف عمده").fill("60");
-  await dialog.getByRole("button", { name: "تأیید عمده" }).click();
-  await dialog.getByText(/۱ تا ۵۰/).first().waitFor();
+  await dialog.getByRole("button", { name: "ذخیره‌ی گروه" }).click();
+  await dialog.getByText(/۰ تا ۵۰/).first().waitFor();
   await dialog.getByLabel("درصد تخفیف عمده").fill("12");
-  await dialog.getByRole("button", { name: "تأیید عمده" }).click();
-  await expectToast(page, "حساب عمده تأیید شد");
+  await dialog.getByRole("button", { name: "ذخیره‌ی گروه" }).click();
+  await expectToast(page, "گروه مشتری ذخیره شد");
   await dialog.getByText("عمده — ۱۲٪ تخفیف").waitFor();
   await page.keyboard.press("Escape");
   await expectNoHorizontalScroll(page, label);

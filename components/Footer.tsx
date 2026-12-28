@@ -28,6 +28,7 @@ const cols: { title: string; items: Link[] }[] = [
     items: [
       { label: "فروشگاه", href: "/shop" },
       { label: "قطعه‌یاب", href: "/finder" },
+      { label: "سفارش سریع با کد", href: "/quick-order" },
       { label: "مجله", href: "/journal" },
       { label: "درخواست قطعه", href: "/parts" },
       { label: "حساب من", href: "/account" },

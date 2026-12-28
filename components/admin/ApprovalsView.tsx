@@ -41,6 +41,10 @@ function show(key: string, v: unknown): string {
 /** خلاصه‌ی خوانا: «قیمت: ۱۰۰٬۰۰۰ ← ۱۲۰٬۰۰۰ تومان» */
 export function changeSummary(r: Pick<ChangeRequestT, "kind" | "changes" | "before">): string[] {
   if (r.kind === "delete") return ["حذف محصول از فروشگاه"];
+  if (r.kind === "customer") {
+    const g = (x: Record<string, unknown>) => (x.customerType === "wholesale" ? `عمده${Number(x.wholesalePercent) ? ` ${Number(x.wholesalePercent).toLocaleString("fa-IR")}٪` : ""}` : "عادی");
+    return [`گروه مشتری: ${g(r.before)} ← ${g(r.changes)}`];
+  }
   return Object.keys(r.changes).map((k) => `${FIELD_LABEL[k] || k}: ${show(k, r.before[k])} ← ${show(k, r.changes[k])}`);
 }
 

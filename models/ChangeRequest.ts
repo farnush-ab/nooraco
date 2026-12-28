@@ -1,7 +1,8 @@
 import { Schema, model, models, type Model } from "mongoose";
 
-/** تغییر حساسی که منتظر تأیید مدیر است (سند ۳.۰، بخش ۱۱): تغییر قیمت یا حذف محصول */
-export const CHANGE_KINDS = ["price", "delete"] as const;
+/** تغییر حساسی که منتظر تأیید مدیر است (سند ۳.۰، بخش ۱۱): تغییر قیمت، حذف محصول، گروه مشتری.
+    برای «customer» شناسه‌ی هدف (productId) شماره‌ی موبایل و productName نام مشتری است. */
+export const CHANGE_KINDS = ["price", "delete", "customer"] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export const CHANGE_STATUSES = ["pending", "approved", "rejected"] as const;
 export type ChangeStatus = (typeof CHANGE_STATUSES)[number];

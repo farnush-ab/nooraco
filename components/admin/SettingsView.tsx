@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { BrandInfo, StoreFeatures } from "@/lib/store-settings";
+import type { BrandInfo, StoreFeatures, TaxSettings, WholesaleRules } from "@/lib/store-settings";
 import type { SectionViewProps } from "./sections";
 import { Button } from "./ui/Button";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { Field } from "./ui/Field";
 import { Toggle } from "./ui/Toggle";
 import { useAdminAction } from "./ui/useAdminAction";
+import { fa } from "./format";
 
 type BrandDraft = Omit<BrandInfo, "minOrder"> & { minOrder: string };
 const toDraft = (b: BrandInfo): BrandDraft => ({ ...b, minOrder: b.minOrder ? String(b.minOrder) : "" });
@@ -18,7 +19,15 @@ const FEATURES: { key: keyof StoreFeatures; label: string; hint: string }[] = [
   { key: "vpnNotice", label: "اطلاعیه‌ی خاموش‌کردن VPN", hint: "قبل از رفتن به درگاه به مشتری یادآوری می‌شود." },
 ];
 
+const taxDraft = (t: TaxSettings) => ({ enabled: t.enabled, percent: String(t.percent), label: t.label });
+const ruleDraft = (w: WholesaleRules) => ({ minOrders: w.minOrders ? String(w.minOrders) : "", minSpend: w.minSpend ? String(w.minSpend) : "" });
+
 export function SettingsView({ state, reload }: SectionViewProps) {
+  const [tax, setTax] = useState(taxDraft(state.settings.tax));
+  useEffect(() => setTax(taxDraft(state.settings.tax)), [state.settings.tax]);
+  const [rules, setRules] = useState(ruleDraft(state.settings.wholesale));
+  useEffect(() => setRules(ruleDraft(state.settings.wholesale)), [state.settings.wholesale]);
+  const taxPreview = Number(tax.percent.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))) || 0;
   const [brand, setBrand] = useState<BrandDraft>(toDraft(state.settings.brand));
   useEffect(() => setBrand(toDraft(state.settings.brand)), [state.settings.brand]);
   const [confirmMaintenance, setConfirmMaintenance] = useState(false);
@@ -73,11 +82,69 @@ export function SettingsView({ state, reload }: SectionViewProps) {
           {field("phone", "شماره تماس", { dir: "ltr", mode: "tel" })}
           {field("email", "ایمیل", { dir: "ltr", mode: "email" })}
           {field("instagram", "اینستاگرام", { dir: "ltr", hint: "مثلاً ‎@nooraco.ir" })}
+          {field("whatsapp", "واتساپ", { dir: "ltr", mode: "tel", hint: "شماره‌ی موبایل؛ دکمه‌ی «ارسال در واتساپ» درخواست قطعه به این شماره می‌رود" })}
           {field("minOrder", "حداقل مبلغ سفارش (تومان)", { dir: "ltr", mode: "numeric", hint: "خالی = بدون حداقل" })}
           {field("address", "آدرس", { span: true })}
           <div className="span-2 adm-form-actions">
             <Button type="submit" variant="primary" disabled={busy}>
               ذخیره‌ی اطلاعات
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <form
+        className="adm-card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run("/api/admin/settings", { method: "PATCH", body: { tax } }, "مالیات ذخیره شد");
+        }}
+      >
+        <div className="adm-card-head">
+          <h2>مالیات</h2>
+        </div>
+        <div className="adm-card-pad adm-form-grid">
+          <div className="span-2">
+            <Toggle id="st-tax-on" checked={tax.enabled} disabled={busy} label="مالیات به فاکتور اضافه شود" onChange={(v) => setTax({ ...tax, enabled: v })} />
+            <p className="adm-field-hint">روی مبلغ کالا پس از تخفیف حساب می‌شود؛ هزینه‌ی ارسال مشمول نیست. در سبد، تسویه و فاکتور جدا نشان داده می‌شود.</p>
+          </div>
+          <Field label="درصد" htmlFor="st-tax-p" hint={tax.enabled ? `برای ۱٬۰۰۰٬۰۰۰ تومان کالا: ${fa(Math.round(10_000 * taxPreview))} تومان` : "خاموش است"}>
+            <input id="st-tax-p" dir="ltr" inputMode="decimal" value={tax.percent} onChange={(e) => setTax({ ...tax, percent: e.target.value })} disabled={!tax.enabled} />
+          </Field>
+          <Field label="عنوان در فاکتور" htmlFor="st-tax-l">
+            <input id="st-tax-l" value={tax.label} onChange={(e) => setTax({ ...tax, label: e.target.value })} maxLength={40} disabled={!tax.enabled} />
+          </Field>
+          <div className="span-2 adm-form-actions">
+            <Button type="submit" variant="primary" disabled={busy}>
+              ذخیره‌ی مالیات
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <form
+        className="adm-card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run("/api/admin/settings", { method: "PATCH", body: { wholesale: { minOrders: rules.minOrders || "0", minSpend: rules.minSpend || "0" } } }, "ذخیره شد");
+        }}
+      >
+        <div className="adm-card-head">
+          <h2>پیشنهاد حساب عمده</h2>
+        </div>
+        <div className="adm-card-pad adm-form-grid">
+          <p className="adm-field-hint span-2">
+            مشتری عادی که به این حد برسد در «مشتریان» با برچسب «پیشنهاد عمده» دیده می‌شود. عمده شدن همیشه با تأیید مدیر است؛ خالی = این شرط بررسی نمی‌شود.
+          </p>
+          <Field label="دست‌کم تعداد سفارش پرداخت‌شده" htmlFor="st-ws-o">
+            <input id="st-ws-o" dir="ltr" inputMode="numeric" value={rules.minOrders} onChange={(e) => setRules({ ...rules, minOrders: e.target.value })} />
+          </Field>
+          <Field label="یا دست‌کم مجموع خرید (تومان)" htmlFor="st-ws-s">
+            <input id="st-ws-s" dir="ltr" inputMode="numeric" value={rules.minSpend} onChange={(e) => setRules({ ...rules, minSpend: e.target.value })} />
+          </Field>
+          <div className="span-2 adm-form-actions">
+            <Button type="submit" variant="primary" disabled={busy}>
+              ذخیره‌ی قاعده
             </Button>
           </div>
         </div>

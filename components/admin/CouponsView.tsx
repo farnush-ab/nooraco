@@ -5,7 +5,9 @@ import { Plus } from "lucide-react";
 import { adminFetch } from "@/lib/admin-client";
 import { canMutate } from "@/lib/roles";
 import { COUPON_KINDS, COUPON_KIND_LABEL, type CouponKind, type CouponRecord } from "@/lib/sales/coupon";
+import type { ProductLink } from "@/lib/admin/products";
 import type { SectionViewProps } from "./sections";
+import { ProductPicker } from "./ProductPicker";
 import { Button } from "./ui/Button";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { DataList } from "./ui/DataList";
@@ -26,8 +28,11 @@ interface Draft {
   phone: string;
   note: string;
   active: boolean;
+  /** محدود به این کالاها یا دسته‌ها؛ هر دو خالی = همه‌ی کالاها */
+  products: string[];
+  categories: string[];
 }
-const EMPTY: Draft = { isNew: true, code: "", percent: "10", kind: "public", expiresAt: "", minOrders: "3", maxUses: "", phone: "", note: "", active: true };
+const EMPTY: Draft = { isNew: true, code: "", percent: "10", kind: "public", expiresAt: "", minOrders: "3", maxUses: "", phone: "", note: "", active: true, products: [], categories: [] };
 const toDraft = (c: CouponRecord): Draft => ({
   isNew: false,
   code: c.code,
@@ -39,10 +44,15 @@ const toDraft = (c: CouponRecord): Draft => ({
   phone: c.phone,
   note: c.note,
   active: c.active,
+  products: c.products || [],
+  categories: c.categories || [],
 });
 
 export function CouponsView({ state }: SectionViewProps) {
   const [coupons, setCoupons] = useState<CouponRecord[] | null>(null);
+  const [links, setLinks] = useState<ProductLink[]>([]);
+  const categories = state.catalog?.categories || [];
+  const catName = (id: string) => categories.find((c) => c.id === id)?.name || id;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,7 +61,9 @@ export function CouponsView({ state }: SectionViewProps) {
 
   const load = useCallback(async () => {
     try {
-      setCoupons((await adminFetch<{ coupons: CouponRecord[] }>("/api/admin/coupons")).coupons);
+      const r = await adminFetch<{ coupons: CouponRecord[]; links: ProductLink[] }>("/api/admin/coupons");
+      setCoupons(r.coupons);
+      setLinks(r.links || []);
     } catch (err) {
       toast(err instanceof Error ? err.message : "خواندن تخفیف‌ها انجام نشد", "error");
     }
@@ -144,6 +156,9 @@ export function CouponsView({ state }: SectionViewProps) {
                   <small className="adm-sub">
                     {COUPON_KIND_LABEL[c.kind]}
                     {c.kind === "personal" ? ` — ${c.phone}` : ""}
+                    {c.products?.length || c.categories?.length
+                      ? ` — فقط ${[...(c.categories || []).map(catName), ...(c.products?.length ? [`${fa(c.products.length)} کالا`] : [])].join("، ")}`
+                      : ""}
                     {c.note ? ` — ${c.note}` : ""}
                   </small>
                 </span>
@@ -221,6 +236,38 @@ export function CouponsView({ state }: SectionViewProps) {
             <Field label="سقف استفاده‌ی کل" htmlFor="c-max" hint="خالی = بی‌سقف؛ هر شماره فقط یک‌بار">
               <input id="c-max" dir="ltr" inputMode="numeric" value={draft.maxUses} onChange={(e) => set({ maxUses: e.target.value })} />
             </Field>
+            <fieldset className="span-2 adm-fieldset">
+              <legend className="adm-label">روی چه کالاهایی؟</legend>
+              <p className="adm-field-hint">هیچ‌کدام را انتخاب نکنید تا روی همه‌ی کالاها باشد. انتخاب دسته، زیردسته‌هایش را هم می‌گیرد.</p>
+              {categories.length ? (
+                <div className="adm-checklist" role="group" aria-label="دسته‌ها">
+                  {categories
+                    .filter((c) => !c.parent)
+                    .flatMap((p) => [p, ...categories.filter((c) => c.parent === p.id)])
+                    .map((c) => (
+                      <label key={c.id} className="adm-check" style={c.parent ? { paddingInlineStart: 28 } : undefined}>
+                        <input
+                          type="checkbox"
+                          checked={draft.categories.includes(c.id)}
+                          onChange={(e) => set({ categories: e.target.checked ? [...draft.categories, c.id] : draft.categories.filter((x) => x !== c.id) })}
+                        />
+                        {c.name}
+                      </label>
+                    ))}
+                </div>
+              ) : null}
+            </fieldset>
+            <div className="span-2">
+              <ProductPicker
+                id="c-products"
+                label="کالاهای مشخص"
+                hint="با جستجوی نام یا کد اضافه کنید"
+                value={draft.products}
+                onChange={(products) => set({ products })}
+                known={links}
+                exclude={[]}
+              />
+            </div>
             <Field label="یادداشت" htmlFor="c-note" className="span-2">
               <input id="c-note" value={draft.note} onChange={(e) => set({ note: e.target.value })} />
             </Field>

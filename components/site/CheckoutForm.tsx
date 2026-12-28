@@ -289,6 +289,14 @@ export default function CheckoutForm(props: {
                 <dd>−{toman(quote.discount.amount)}</dd>
               </div>
             ) : null}
+            {quote.tax ? (
+              <div className="flex justify-between">
+                <dt className="text-ink-900/60">
+                  {quote.taxLabel} ({fa(quote.taxPercent)}٪)
+                </dt>
+                <dd>{toman(quote.tax)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt className="text-ink-900/60">ارسال</dt>
               <dd>{quote.shipping ? (quote.shippingFee ? toman(quote.shippingFee) : "رایگان") : "—"}</dd>

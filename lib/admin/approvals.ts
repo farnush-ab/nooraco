@@ -77,6 +77,30 @@ export async function requestDelete(actor: ProductActor, product: Product): Prom
   return toT(doc.toObject());
 }
 
+/** تغییر گروه مشتری (عادی/عمده و درصد) توسط غیرمدیر */
+export async function requestCustomerGroup(
+  actor: ProductActor,
+  customer: { phone: string; name: string; customerType: string; wholesalePercent: number },
+  changes: { customerType: "retail" | "wholesale"; wholesalePercent: number }
+): Promise<ChangeRequestT> {
+  await ready();
+  await ChangeRequest.updateMany(
+    { productId: customer.phone, kind: "customer", status: "pending" },
+    { $set: { status: "rejected", decidedBy: "سیستم", decidedAt: new Date(), note: "پیشنهاد تازه‌تری جایش را گرفت" } }
+  );
+  const doc = await ChangeRequest.create({
+    kind: "customer",
+    productId: customer.phone,
+    productName: customer.name || customer.phone,
+    sku: customer.phone,
+    changes,
+    before: { customerType: customer.customerType, wholesalePercent: customer.wholesalePercent },
+    requestedBy: who(actor),
+    requestedAt: new Date(),
+  });
+  return toT(doc.toObject());
+}
+
 export async function listChangeRequests(status: ChangeStatus | "all" = "pending", limit = 100): Promise<ChangeRequestT[]> {
   await ready();
   const docs = await ChangeRequest.find(status === "all" ? {} : { status })
@@ -111,7 +135,11 @@ export async function decideChange(owner: ProductActor, id: string, body: unknow
     const { updateProduct, deleteProduct } = await import("./products");
     try {
       if (req.kind === "price") await updateProduct(req.productId, req.changes, owner, { requestedBy: req.requestedBy?.name || req.requestedBy?.phone });
-      else await deleteProduct(req.productId);
+      else if (req.kind === "customer") {
+        const { applyCustomerGroup } = await import("./customers");
+        const c = req.changes as { customerType: "retail" | "wholesale"; wholesalePercent: number };
+        await applyCustomerGroup(req.productId, c.customerType, c.wholesalePercent);
+      } else await deleteProduct(req.productId);
     } catch (err) {
       /* اعمال نشد (مثلاً محصول حذف شده): درخواست به حالت معلق برمی‌گردد تا مدیر رد کند */
       await ChangeRequest.updateOne({ _id: id }, { $set: { status: "pending", decidedBy: "", decidedAt: null, note: "" } });
@@ -121,7 +149,7 @@ export async function decideChange(owner: ProductActor, id: string, body: unknow
   await logActivity(
     { phone: owner.phone, name: owner.name, role: owner.role },
     "approvals",
-    `${b.decision === "approve" ? "تأیید" : "رد"} ${req.kind === "price" ? "تغییر قیمت" : "حذف"} «${req.productName}»`,
+    `${b.decision === "approve" ? "تأیید" : "رد"} ${req.kind === "price" ? "تغییر قیمت" : req.kind === "customer" ? "تغییر گروه مشتری" : "حذف"} «${req.productName}»`,
     req.productId
   );
   const after = await ChangeRequest.findById(id).lean();

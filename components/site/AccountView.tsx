@@ -102,6 +102,26 @@ export default function AccountView({ data, walletResult }: { data: AccountData;
           )}
         </section>
 
+        <section className={`${card} lg:col-span-2`} aria-labelledby="acc-quick">
+          <h2 id="acc-quick" className="text-base text-ink-900">
+            خرید سریع
+          </h2>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            <a href="/account/lists" className="flex min-h-14 flex-col justify-center rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink-900 hover:border-ink-900/30">
+              خرید دوباره
+              <span className="text-xs text-ink-900/60">فهرست‌ها و کالاهای خریده‌شده</span>
+            </a>
+            <a href="/quick-order" className="flex min-h-14 flex-col justify-center rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink-900 hover:border-ink-900/30">
+              سفارش با کد قطعه
+              <span className="text-xs text-ink-900/60">چسباندن فهرست از اکسل</span>
+            </a>
+            <a href="/cart/proforma" className="flex min-h-14 flex-col justify-center rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink-900 hover:border-ink-900/30">
+              پیش‌فاکتور
+              <span className="text-xs text-ink-900/60">از سبد فعلی، برای چاپ</span>
+            </a>
+          </div>
+        </section>
+
         <section className={card} aria-labelledby="acc-wallet">
           <h2 id="acc-wallet" className="text-base text-ink-900">
             کیف پول

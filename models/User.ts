@@ -24,6 +24,14 @@ export interface SavedAddress {
   recipientPhone: string;
 }
 
+/** فهرست خرید ذخیره‌شده (خرید تکراری کارگاه‌ها)؛ حداکثر ۲۰ */
+export interface SavedList {
+  id: string;
+  name: string;
+  lines: { productId: string; variantId: string; qty: number }[];
+  updatedAt: Date;
+}
+
 export interface UserDoc {
   phone: string;
   name: string;
@@ -40,6 +48,7 @@ export interface UserDoc {
   /** موجودی کیف پول (تومان). فقط با $inc در سرور کیف پول عوض می‌شود. */
   walletBalance: number;
   addresses: SavedAddress[];
+  savedLists: SavedList[];
   lastLoginAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -70,6 +79,16 @@ const SavedAddressSchema = new Schema<SavedAddress>(
   { _id: false }
 );
 
+const SavedListSchema = new Schema<SavedList>(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    lines: { type: [{ productId: String, variantId: { type: String, default: "" }, qty: Number, _id: false }], default: [] },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const UserSchema = new Schema<UserDoc>(
   {
     phone: { type: String, required: true, unique: true, index: true },
@@ -89,6 +108,7 @@ const UserSchema = new Schema<UserDoc>(
     wholesaleRequest: { type: WholesaleRequestSchema, default: () => ({}) },
     walletBalance: { type: Number, default: 0, min: 0 },
     addresses: { type: [SavedAddressSchema], default: [] },
+    savedLists: { type: [SavedListSchema], default: [] },
     lastLoginAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

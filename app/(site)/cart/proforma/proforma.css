@@ -1,0 +1,40 @@
+/* پیش‌فاکتور: روی صفحه مثل یک برگه، در چاپ A4 تمیز */
+.pf-page { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+.pf-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.pf-buyer { display: grid; gap: 4px; flex: 1 1 220px; font-size: 12px; color: rgba(16, 43, 66, .6); }
+.pf-buyer input { height: 44px; border-radius: 12px; border: 1px solid rgba(16, 43, 66, .15); background: #fff; padding: 0 12px; font-size: 14px; color: var(--ink); }
+.pf-sheet { background: #fff; border: 1px solid rgba(16, 43, 66, .1); border-radius: 16px; padding: 28px; color: var(--ink); font-size: 13px; line-height: 1.8; }
+.pf-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.pf-brand { font-size: 20px; font-weight: 700; }
+.pf-title { text-align: left; }
+.pf-title h1 { font-size: 18px; font-weight: 700; }
+.pf-muted { color: rgba(16, 43, 66, .6); font-size: 12px; }
+.pf-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.pf-parties dt { font-size: 11px; color: rgba(16, 43, 66, .55); }
+.pf-parties dd { display: grid; font-weight: 600; }
+.pf-parties dd span { font-weight: 400; font-size: 12px; color: rgba(16, 43, 66, .7); }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pf-table th { background: rgba(16, 43, 66, .06); font-weight: 600; text-align: right; padding: 8px; }
+.pf-table td { border-bottom: 1px solid rgba(16, 43, 66, .1); padding: 8px; vertical-align: top; }
+.pf-table td small { display: block; font-size: 11px; color: rgba(16, 43, 66, .6); }
+.pf-table th:nth-child(n + 4), .pf-table td:nth-child(n + 4) { text-align: left; white-space: nowrap; }
+.pf-totals { margin: 16px 0 0 auto; max-width: 340px; display: grid; gap: 4px; }
+.pf-totals div { display: flex; justify-content: space-between; gap: 12px; }
+.pf-totals dt { color: rgba(16, 43, 66, .65); }
+.pf-sum { border-top: 1px solid rgba(16, 43, 66, .2); padding-top: 6px; font-weight: 700; font-size: 14px; }
+.pf-sum dt { color: var(--ink); }
+.pf-foot { margin-top: 20px; border-top: 1px dashed rgba(16, 43, 66, .2); padding-top: 10px; font-size: 11.5px; color: rgba(16, 43, 66, .65); }
+.pf-error { color: #b91c1c; font-size: 12px; margin: 8px 0; }
+@media (max-width: 560px) {
+  .pf-sheet { padding: 16px; }
+  .pf-parties { grid-template-columns: 1fr; }
+  .pf-table th:nth-child(3), .pf-table td:nth-child(3) { display: none; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body, main { background: #fff !important; padding: 0 !important; }
+  .pf-tools { display: none; }
+  .pf-page { padding: 0; max-width: none; }
+  .pf-sheet { border: 0; padding: 0; border-radius: 0; }
+  .pf-table th:nth-child(3), .pf-table td:nth-child(3) { display: table-cell; }
+}

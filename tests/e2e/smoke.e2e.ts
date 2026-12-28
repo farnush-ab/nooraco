@@ -197,6 +197,10 @@ const checkoutCheck: Check = async (page, width) => {
   await shown(page, "در انتظار تأیید").waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("nooraco_cart")), "[]", `${label}: cart emptied`);
   await expectNoHorizontalScroll(page, `${label} order`);
+  /* خرید دوباره: همان کالاها به سبد خالی برمی‌گردند */
+  await page.getByRole("button", { name: "خرید دوباره" }).click();
+  await shown(page, /۱ کالا به سبد اضافه شد/).waitFor();
+  assert.match(String(await page.evaluate(() => localStorage.getItem("nooraco_cart"))), /pin-dbx1-100/, `${label}: reorder filled the cart`);
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "لغو سفارش" }).click();
   await shown(page, "این سفارش لغو شد.").waitFor();
@@ -231,6 +235,49 @@ const partsCheck: Check = async (page, width) => {
 
 const customer = (n: string) => () => sessionFor("customer", n);
 
+/** سفارش سریع: کد درست و نادرست، تعداد، افزودن یک‌جا */
+const quickOrderCheck: Check = async (page, width) => {
+  const label = `/quick-order@${width}`;
+  await page.getByLabel(/کد قطعه یا پارت‌نامبر/).fill("pin-dbx1-100  ۳\nNOPE-9 1");
+  await page.getByRole("button", { name: "بررسی کدها" }).click();
+  await shown(page, /این کدها پیدا نشدند/).waitFor();
+  await shown(page, "NOPE-9").waitFor();
+  assert.equal(await page.getByLabel(/^تعداد سوزن DBx1/).inputValue(), "۳", `${label}: qty parsed`);
+  await expectNoHorizontalScroll(page, label);
+  await page.getByRole("button", { name: "افزودن ۱ کالا به سبد" }).click();
+  await shown(page, /۱ کالا به سبد اضافه شد/).waitFor();
+  const cart = JSON.parse(String(await page.evaluate(() => localStorage.getItem("nooraco_cart"))));
+  assert.deepEqual(cart.map((l: { productId: string; qty: number }) => [l.productId, l.qty]), [["pin-dbx1-100", 3]], `${label}: cart`);
+};
+
+/** سبد عمده: ذخیره‌ی فهرست، پیش‌فاکتور و خرید دوباره از فهرست */
+const cartB2bCheck: Check = async (page, width) => {
+  const label = `/cart(b2b)@${width}`;
+  await fillCart(page, 2);
+  await shown(page, "۵۶۰٬۰۰۰ تومان").waitFor();
+  await page.getByRole("button", { name: "ذخیره‌ی فهرست" }).click();
+  await page.getByLabel("نام فهرست").fill(`خرید ماهانه ${width}`);
+  await page.getByRole("button", { name: "ذخیره", exact: true }).click();
+  await shown(page, `فهرست «خرید ماهانه ${width}» ذخیره شد.`).waitFor();
+  await expectNoHorizontalScroll(page, label);
+
+  await page.getByRole("link", { name: "پیش‌فاکتور" }).click();
+  await page.waitForURL(/\/cart\/proforma/);
+  await page.getByRole("heading", { name: "پیش‌فاکتور" }).waitFor();
+  await page.getByRole("cell", { name: "۵۶۰٬۰۰۰" }).waitFor();
+  await page.getByLabel("نام خریدار یا کارگاه").fill("کارگاه تست");
+  await shown(page, /اعتبار این پیش‌فاکتور تا/).waitFor();
+  await expectNoHorizontalScroll(page, `${label} proforma`);
+
+  await page.evaluate(() => localStorage.setItem("nooraco_cart", "[]"));
+  await page.goto(page.url().replace(/\/cart\/proforma.*/, "/account/lists"));
+  await page.getByRole("heading", { name: "خرید دوباره" }).waitFor();
+  const row = page.getByRole("listitem").filter({ hasText: `خرید ماهانه ${width}` });
+  await row.getByRole("button", { name: "همه به سبد" }).click();
+  await shown(page, /۱ کالا به سبد اضافه شد/).waitFor();
+  await expectNoHorizontalScroll(page, `${label} lists`);
+};
+
 /** لندینگ داده را از دیتابیس می‌گیرد: کارت‌ها به محصول واقعی و دسته‌ها به فروشگاه لینک دارند */
 const homeDataCheck: Check = async (page, width) => {
   const label = `/(data)@${width}`;
@@ -260,6 +307,8 @@ export const PAGES: PageCase[] = [
   { path: "/finder", setup: seedFinder, check: finderCheck },
   { path: "/product/pin-dbx1-100?v3=1", setup: seedFinder, check: productV3Check },
   { path: "/cart", check: cartCheck },
+  { path: "/quick-order", check: quickOrderCheck },
+  { path: "/cart?b2b=1", session: customer("09124440004"), check: cartB2bCheck },
   { path: "/checkout", session: customer("09124440001"), check: checkoutCheck },
   { path: "/account", session: customer("09124440002"), check: accountCheck },
   { path: "/parts", session: customer("09124440003"), check: partsCheck },

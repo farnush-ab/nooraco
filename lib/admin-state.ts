@@ -35,7 +35,7 @@ export interface AdminState {
   /** فقط برای کسی که بخش تیم را می‌بیند (مالک) */
   team?: TeamMember[];
   /** otp و blockedPhones فقط برای کسی که بخش «ورود و OTP» را می‌بیند */
-  settings: Pick<StoreSettings, "brand" | "features" | "content"> & Partial<Pick<StoreSettings, "otp" | "blockedPhones">>;
+  settings: Pick<StoreSettings, "brand" | "features" | "content" | "tax" | "wholesale"> & Partial<Pick<StoreSettings, "otp" | "blockedPhones">>;
 }
 
 const CATALOG_SECTIONS: AdminSection[] = ["products", "categories", "brands", "machines", "content"];
@@ -80,6 +80,8 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
       brand: settings.brand,
       features: settings.features,
       content: settings.content,
+      tax: settings.tax,
+      wholesale: settings.wholesale,
       ...(canAccessSection(user.role, "security") ? { otp: settings.otp, blockedPhones: settings.blockedPhones } : {}),
     },
   };

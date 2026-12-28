@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { adminFetch } from "@/lib/admin-client";
-import type { CustomerDetail, CustomerRow } from "@/lib/admin/customers";
-import { canMutate } from "@/lib/roles";
+import type { CustomerActionResult, CustomerDetail, CustomerRow } from "@/lib/admin/customers";
+import { canMutate, needsApproval } from "@/lib/roles";
 import type { SectionViewProps } from "./sections";
 import { Button } from "./ui/Button";
 import { DataList } from "./ui/DataList";
@@ -20,12 +20,15 @@ interface Page {
   page: number;
   pageSize: number;
   pendingWholesale: number;
+  suggestedWholesale: number;
 }
 
 const TABS = [
   { id: "all", label: "همه" },
-  { id: "pending", label: "منتظر تأیید عمده" },
+  { id: "retail", label: "عادی" },
   { id: "wholesale", label: "عمده" },
+  { id: "pending", label: "درخواست عمده" },
+  { id: "suggested", label: "پیشنهاد عمده" },
   { id: "blocked", label: "مسدود" },
 ];
 
@@ -37,6 +40,8 @@ export function CustomersView({ state }: SectionViewProps) {
   const [data, setData] = useState<Page | null>(null);
   const [open, setOpen] = useState<CustomerDetail | null>(null);
   const [percent, setPercent] = useState("");
+  const [group, setGroup] = useState<"retail" | "wholesale">("retail");
+  const approval = needsApproval(state.me.role);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,7 +82,8 @@ export function CustomersView({ state }: SectionViewProps) {
     try {
       const { customer } = await adminFetch<{ customer: CustomerDetail }>(`/api/admin/customers/${encodeURIComponent(phone)}`);
       setOpen(customer);
-      setPercent(customer.wholesalePercent ? String(customer.wholesalePercent) : "10");
+      setGroup(customer.customerType);
+      setPercent(customer.wholesalePercent ? String(customer.wholesalePercent) : customer.customerType === "wholesale" ? "0" : "10");
     } catch (err) {
       toast(err instanceof Error ? err.message : "خواندن مشتری انجام نشد", "error");
     }
@@ -88,9 +94,9 @@ export function CustomersView({ state }: SectionViewProps) {
     setBusy(true);
     setError("");
     try {
-      const { customer } = await adminFetch<{ customer: CustomerDetail }>(`/api/admin/customers/${encodeURIComponent(open.phone)}`, { method: "PATCH", body: JSON.stringify(body) });
+      const { customer, pending } = await adminFetch<CustomerActionResult>(`/api/admin/customers/${encodeURIComponent(open.phone)}`, { method: "PATCH", body: JSON.stringify(body) });
       setOpen(customer);
-      toast(success);
+      toast(pending ? "برای تأیید مدیر فرستاده شد" : success);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "انجام نشد");
@@ -116,6 +122,7 @@ export function CustomersView({ state }: SectionViewProps) {
           <button key={t.id} type="button" role="tab" aria-selected={filter === t.id} className={filter === t.id ? "on" : ""} onClick={() => setFilter(t.id)}>
             {t.label}
             {t.id === "pending" && data?.pendingWholesale ? ` (${fa(data.pendingWholesale)})` : ""}
+            {t.id === "suggested" && data?.suggestedWholesale ? ` (${fa(data.suggestedWholesale)})` : ""}
           </button>
         ))}
       </div>
@@ -149,6 +156,7 @@ export function CustomersView({ state }: SectionViewProps) {
                     {r.name || "بی‌نام"} <span dir="ltr">{r.phone}</span>
                     {r.customerType === "wholesale" ? <span className="adm-badge">عمده {fa(r.wholesalePercent)}٪</span> : null}
                     {r.wholesaleRequest.status === "pending" ? <span className="adm-badge">درخواست عمده</span> : null}
+                    {r.suggestWholesale ? <span className="adm-badge warn">پیشنهاد عمده</span> : null}
                     {r.blocked ? <span className="adm-badge">مسدود</span> : null}
                   </span>
                 ),
@@ -195,13 +203,13 @@ export function CustomersView({ state }: SectionViewProps) {
                 </dd>
               </div>
               <div>
-                <dt>نوع</dt>
-                <dd>{c.customerType === "wholesale" ? `عمده — ${fa(c.wholesalePercent)}٪ تخفیف` : "خرده"}</dd>
+                <dt>گروه</dt>
+                <dd>{c.customerType === "wholesale" ? `عمده${c.wholesalePercent ? ` — ${fa(c.wholesalePercent)}٪ تخفیف` : ""}` : "عادی"}</dd>
               </div>
               <div>
                 <dt>سفارش‌ها</dt>
                 <dd>
-                  {fa(c.orders)} سفارش — {toman(c.spent)}
+                  {fa(c.orders)} سفارش ({fa(c.paidOrders)} پرداخت‌شده) — {toman(c.spent)}
                 </dd>
               </div>
               <div>
@@ -214,38 +222,55 @@ export function CustomersView({ state }: SectionViewProps) {
               </div>
             </dl>
 
-            {wr.status !== "none" || canWholesale ? (
-              <section className="adm-order-block">
-                <h3 className="adm-section-title">حساب عمده</h3>
-                {wr.status !== "none" ? (
-                  <p>
-                    {wr.status === "pending" ? "درخواست منتظر تأیید" : wr.status === "approved" ? "تأییدشده" : "ردشده"}: {wr.shopName}، {wr.city}
-                    {wr.note ? ` — ${wr.note}` : ""}
-                    {wr.requestedAt ? <small className="adm-sub">{faDate(wr.requestedAt)}</small> : null}
-                  </p>
-                ) : null}
-                {canWholesale ? (
+            <section className="adm-order-block">
+              <h3 className="adm-section-title">گروه مشتری</h3>
+              {c.suggestWholesale ? (
+                <p className="adm-note">به قاعده‌ی «پیشنهاد عمده» رسیده است: {fa(c.paidOrders)} سفارش پرداخت‌شده و {toman(c.spent)} خرید.</p>
+              ) : null}
+              {wr.status !== "none" ? (
+                <p>
+                  درخواست عمده {wr.status === "pending" ? "— منتظر تأیید" : wr.status === "approved" ? "— تأییدشده" : "— ردشده"}: {wr.shopName}، {wr.city}
+                  {wr.note ? ` — ${wr.note}` : ""}
+                  {wr.requestedAt ? <small className="adm-sub">{faDate(wr.requestedAt)}</small> : null}
+                </p>
+              ) : null}
+              {canWholesale ? (
+                <>
+                  <div className="adm-segmented" role="radiogroup" aria-label="گروه مشتری">
+                    {(["retail", "wholesale"] as const).map((g) => (
+                      <button key={g} type="button" role="radio" aria-checked={group === g} className={group === g ? "on" : ""} onClick={() => setGroup(g)}>
+                        {g === "retail" ? "عادی" : "عمده"}
+                      </button>
+                    ))}
+                  </div>
                   <div className="adm-inline-form">
-                    <Field label="درصد تخفیف عمده" htmlFor="cu-percent" hint="۱ تا ۵۰">
-                      <input id="cu-percent" dir="ltr" inputMode="numeric" value={percent} onChange={(e) => setPercent(e.target.value)} />
-                    </Field>
-                    <Button variant="primary" disabled={busy} onClick={() => void act({ action: "wholesale", approve: true, percent }, "حساب عمده تأیید شد")}>
-                      {c.customerType === "wholesale" ? "ذخیره‌ی درصد" : "تأیید عمده"}
+                    {group === "wholesale" ? (
+                      <Field label="درصد تخفیف عمده" htmlFor="cu-percent" hint="۰ = فقط قیمت عمده‌ی خود کالاها؛ ۱ تا ۵۰ = تخفیف روی کالاهای بدون قیمت عمده">
+                        <input id="cu-percent" dir="ltr" inputMode="numeric" value={percent} onChange={(e) => setPercent(e.target.value)} />
+                      </Field>
+                    ) : null}
+                    <Button
+                      variant="primary"
+                      disabled={busy || (group === c.customerType && (group === "retail" || String(c.wholesalePercent) === percent.trim()))}
+                      onClick={() => void act({ action: "group", type: group, percent }, "گروه مشتری ذخیره شد")}
+                    >
+                      {approval ? "ارسال برای تأیید مدیر" : "ذخیره‌ی گروه"}
                     </Button>
                   </div>
-                ) : null}
-                {canWholesale && wr.status === "pending" ? (
-                  <div className="adm-inline-form">
-                    <Field label="دلیل رد (اختیاری)" htmlFor="cu-reason">
-                      <input id="cu-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-                    </Field>
-                    <Button variant="danger" disabled={busy} onClick={() => void act({ action: "wholesale", approve: false, reason }, "درخواست رد شد")}>
-                      رد درخواست
-                    </Button>
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
+                  {approval ? <p className="adm-field-hint">تغییر گروه و درصد عمده روی قیمت اثر دارد و با تأیید مدیر اعمال می‌شود.</p> : null}
+                </>
+              ) : null}
+              {canWholesale && wr.status === "pending" ? (
+                <div className="adm-inline-form">
+                  <Field label="دلیل رد (اختیاری)" htmlFor="cu-reason">
+                    <input id="cu-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+                  </Field>
+                  <Button variant="danger" disabled={busy} onClick={() => void act({ action: "wholesale", approve: false, reason }, "درخواست رد شد")}>
+                    رد درخواست
+                  </Button>
+                </div>
+              ) : null}
+            </section>
 
             {c.addresses.length ? (
               <section className="adm-order-block">
