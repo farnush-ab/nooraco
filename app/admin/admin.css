@@ -437,3 +437,13 @@ fieldset.adm-field { border: 0; padding: 0; margin: 0; }
 .adm-alert { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 12px 16px; border-radius: var(--adm-radius); border: 1px solid var(--adm-line); background: var(--adm-surface); font-size: 0.88rem; }
 .adm-alert strong { font-size: 1.1rem; }
 .adm-alert.hot { border-color: var(--adm-accent); box-shadow: 0 0 0 1px var(--adm-accent) inset; }
+
+/* سند ۳.۰: تأیید تغییرات، فعالیت کارکنان */
+.adm-muted { color: var(--adm-ink-2); font-size: 0.84rem; }
+.adm-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+.adm-filters .adm-field { min-width: 160px; flex: 1 1 160px; max-width: 260px; }
+@media (max-width: 767.98px) { .adm-filters .adm-field { max-width: none; } }
+.adm-more { display: flex; justify-content: center; margin-top: 14px; }
+.adm-tabs-sm button { min-height: 40px; font-size: 0.82rem; padding: 0 12px; }
+.adm-change-lines { display: flex; flex-direction: column; gap: 2px; font-size: 0.84rem; }
+.adm-role-expert { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--adm-line); }

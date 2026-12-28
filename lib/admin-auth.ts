@@ -3,7 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { getAuthSession } from "@/lib/session";
 import { dbConnect } from "@/lib/mongodb";
 import { ensureSeeded } from "@/lib/seed";
-import { canAccessSection, canMutate, isStaffRole, type AdminSection, type MutateAction, type StaffRole } from "@/lib/roles";
+import { canAccessSection, canMutate, normalizeRole, type AdminSection, type MutateAction, type StaffRole } from "@/lib/roles";
 import { User, type UserDoc } from "@/models/User";
 
 import { AdminError } from "@/lib/admin-error";
@@ -24,10 +24,11 @@ export async function staffFromSession(session: { user?: { id?: string } } | nul
   const user = isValidObjectId(id) ? await User.findById(id) : null;
   if (!user) throw new AdminError("حساب پیدا نشد", 401);
   if (user.blocked) throw new AdminError("این حساب مسدود است", 403);
-  if (!isStaffRole(user.role) || user.staffActive === false) {
+  const role = normalizeRole(user.role);
+  if (!role || user.staffActive === false) {
     throw new AdminError("به پنل مدیریت دسترسی ندارید", 403);
   }
-  return Object.assign(user, { id: String(user._id), role: user.role });
+  return Object.assign(user, { id: String(user._id), role });
 }
 
 export async function requireStaff(): Promise<StaffUser> {

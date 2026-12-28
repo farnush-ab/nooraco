@@ -1,7 +1,7 @@
 /* داده‌ی اولیه = همان چیزی که لندینگ امروز نشان می‌دهد (Bento، Brands، Ticker،
    Products). فقط وقتی یک کالکشن خالی است وارد می‌شود؛ بعد از آن MongoDB مرجع
    است و تغییرات از پنل انجام می‌شود، نه از این فایل. */
-import type { Brand, Category, Faq, Post, Product } from "@/lib/catalog-types";
+import { PRODUCT_V3_DEFAULTS, type Brand, type Category, type Faq, type Post, type Product } from "@/lib/catalog-types";
 
 /* مجله: همان سه مطلب components/Journal.tsx (۱۸، ۱۰ و ۱ خرداد ۱۴۰۵). بدنه = همان خلاصه تا صاحب سایت کاملش کند. */
 export const SEED_POSTS: Post[] = [
@@ -101,6 +101,8 @@ export const SEED_BRANDS: Seed<Brand>[] = [
 ];
 
 const product = (p: Partial<Seed<Product>> & Pick<Product, "id" | "sku" | "name" | "category" | "brand">): Seed<Product> => ({
+  ...PRODUCT_V3_DEFAULTS,
+  location: { ...PRODUCT_V3_DEFAULTS.location },
   desc: "",
   machineTypes: [],
   compatibleMachines: [],

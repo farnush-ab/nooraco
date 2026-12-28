@@ -18,5 +18,5 @@ export async function PATCH(req: Request, { params }: { params: { phone: string 
     return adminErrorResponse(err);
   }
   const action = (body as { action?: unknown })?.action === "wholesale" ? "customers.wholesale" : "customers";
-  return adminWrite(action, async (u) => ({ customer: await customerAction(params.phone, body, { phone: u.phone, name: u.name }) }));
+  return adminWrite(action, async (u) => ({ customer: await customerAction(params.phone, body, { phone: u.phone, name: u.name }) }), `اقدام روی مشتری: ${String((body as { action?: unknown })?.action ?? "ویرایش")}`, params.phone);
 }

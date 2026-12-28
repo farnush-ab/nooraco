@@ -11,5 +11,5 @@ export async function PATCH(req: Request) {
       ...(body.brand !== undefined ? { brand: await saveBrand(body.brand) } : {}),
       ...(body.features !== undefined ? { features: await saveFeatures(body.features) } : {}),
     };
-  });
+  }, "ویرایش تنظیمات فروشگاه");
 }

@@ -13,12 +13,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
       return { ok: true };
     }
     return { faq: await updateFaq(params.id, body) };
-  });
+  }, "ویرایش پرسش متداول", params.id);
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
   return adminWrite("content", async () => {
     await deleteFaq(params.id);
     return { ok: true };
-  });
+  }, "حذف پرسش متداول", params.id);
 }

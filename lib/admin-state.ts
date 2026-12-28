@@ -8,9 +8,12 @@ import type { StaffUser } from "@/lib/admin-auth";
 import { Product } from "@/models/Product";
 import { dashboardAlerts, type DashboardAlerts } from "@/lib/admin/reports";
 import { User } from "@/models/User";
+import { pendingCount } from "@/lib/admin/approvals";
 
 export interface AdminState {
-  me: { name: string; phone: string; role: StaffRole };
+  me: { name: string; phone: string; role: StaffRole; techExpert: boolean };
+  /** تعداد تغییرهای منتظر تأیید — فقط برای مدیر */
+  pendingApprovals?: number;
   sections: AdminSection[];
   counts: {
     products: number;
@@ -56,7 +59,7 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     countBy("compatibleMachines"),
   ]);
   return {
-    me: { name: user.name || "", phone: user.phone, role: user.role },
+    me: { name: user.name || "", phone: user.phone, role: user.role, techExpert: user.techExpert === true },
     sections: [...ROLE_SECTIONS[user.role]],
     counts: {
       products,
@@ -71,6 +74,7 @@ export async function buildAdminState(user: StaffUser): Promise<AdminState> {
     ...(CATALOG_SECTIONS.some((s) => canAccessSection(user.role, s)) ? { catalog: meta } : {}),
     ...(canAccessSection(user.role, "content") ? { content: { posts: await listPosts(), faqs: await listFaqs() } } : {}),
     ...(canAccessSection(user.role, "team") ? { team: await listTeam() } : {}),
+    ...(canAccessSection(user.role, "approvals") ? { pendingApprovals: await pendingCount() } : {}),
     ...(canAccessSection(user.role, "orders") || canAccessSection(user.role, "part-requests") ? { alerts: await dashboardAlerts() } : {}),
     settings: {
       brand: settings.brand,

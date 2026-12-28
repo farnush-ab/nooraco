@@ -8,5 +8,5 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const { dir } = ((await readJson(req)) || {}) as { dir?: string };
     await moveCategory(params.id, dir === "down" ? "down" : "up");
     return { ok: true };
-  });
+  }, "جابه‌جایی ترتیب دسته‌بندی", params.id);
 }

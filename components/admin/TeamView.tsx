@@ -2,27 +2,21 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { ROLE_SECTIONS, STAFF_ROLES, TEAM_ROLE_LABEL, type StaffRole } from "@/lib/roles";
+import { STAFF_ROLES, TEAM_ROLE_HINT, TEAM_ROLE_LABEL, type StaffRole } from "@/lib/roles";
 import type { TeamMember } from "@/lib/admin/team";
 import type { SectionViewProps } from "./sections";
-import { SECTIONS } from "./sections";
 import { Button } from "./ui/Button";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { DataList } from "./ui/DataList";
 import { Field } from "./ui/Field";
 import { Sheet } from "./ui/Sheet";
+import { Toggle } from "./ui/Toggle";
 import { useAdminAction } from "./ui/useAdminAction";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 const roleName = (r: StaffRole) => TEAM_ROLE_LABEL[r].split("—")[0].trim();
-/** یک خط درباره‌ی این‌که هر نقش چه بخش‌هایی را می‌بیند */
-const roleScope = (r: StaffRole) =>
-  r === "owner"
-    ? "همه‌ی بخش‌ها، از جمله تیم و تنظیمات"
-    : ROLE_SECTIONS[r]
-        .filter((s) => s !== "dashboard")
-        .map((s) => SECTIONS.find((x) => x.id === s)?.label || s)
-        .join("، ");
+/** یک خط درباره‌ی این‌که هر نقش چه کاری می‌کند */
+const roleScope = (r: StaffRole) => TEAM_ROLE_HINT[r];
 
 function lastSeen(iso: string | null): string {
   if (!iso) return "هنوز وارد نشده";
@@ -32,7 +26,7 @@ function lastSeen(iso: string | null): string {
 export function TeamView({ state, reload }: SectionViewProps) {
   const team = state.team || [];
   const me = state.me.phone;
-  const [draft, setDraft] = useState<{ name: string; phone: string; role: StaffRole } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; phone: string; role: StaffRole; techExpert: boolean } | null>(null);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const { run, busy, error, setError } = useAdminAction(reload);
@@ -52,13 +46,13 @@ export function TeamView({ state, reload }: SectionViewProps) {
       <div className="adm-page-head">
         <div>
           <h1>تیم ادمین</h1>
-          <p>چه کسانی وارد پنل می‌شوند و هرکدام چه بخش‌هایی را می‌بینند. فروشگاه همیشه دست‌کم یک مالک فعال دارد.</p>
+          <p>چه کسانی وارد پنل می‌شوند و هرکدام چه کاری می‌کنند. فروشگاه همیشه دست‌کم یک مدیر فعال دارد.</p>
         </div>
         <Button
           variant="primary"
           onClick={() => {
             setError("");
-            setDraft({ name: "", phone: "", role: "support" });
+            setDraft({ name: "", phone: "", role: "sales", techExpert: false });
           }}
         >
           <Plus aria-hidden /> افزودن عضو
@@ -79,6 +73,7 @@ export function TeamView({ state, reload }: SectionViewProps) {
               <span>
                 {label(m)}
                 {m.phone === me ? <span className="adm-badge">شما</span> : null}
+                {m.techExpert ? <span className="adm-badge">کارشناس فنی</span> : null}
               </span>
             ),
           },
@@ -91,7 +86,7 @@ export function TeamView({ state, reload }: SectionViewProps) {
           m.phone === me ? null : (
             <>
               <Button size="sm" onClick={() => setEditing(m)} aria-label={`تغییر نقش ${label(m)}`}>
-                تغییر نقش
+                نقش
               </Button>
               <Button size="sm" onClick={() => void patch(m, { active: !m.active })} disabled={busy} aria-label={`${m.active ? "تعلیق" : "فعال‌سازی"} ${label(m)}`}>
                 {m.active ? "تعلیق" : "فعال‌سازی"}
@@ -147,6 +142,14 @@ export function TeamView({ state, reload }: SectionViewProps) {
                 ))}
               </select>
             </Field>
+            <div className="span-2">
+              <Toggle
+                id="tm-expert"
+                checked={draft.techExpert}
+                onChange={(v) => setDraft({ ...draft, techExpert: v })}
+                label="کارشناس فنی (تأیید سازگاری با مدل چرخ و قطعات جایگزین)"
+              />
+            </div>
           </form>
         ) : null}
       </Sheet>
@@ -171,6 +174,18 @@ export function TeamView({ state, reload }: SectionViewProps) {
                 <small>{roleScope(r)}</small>
               </button>
             ))}
+            <div className="adm-role-expert">
+              <Toggle
+                id="tm-expert-edit"
+                checked={editing.techExpert}
+                disabled={busy}
+                onChange={async (v) => {
+                  const ok = await patch(editing, { techExpert: v });
+                  if (ok) setEditing({ ...editing, techExpert: v });
+                }}
+                label="کارشناس فنی (تأیید سازگاری و قطعات جایگزین)"
+              />
+            </div>
           </div>
         ) : null}
       </Sheet>

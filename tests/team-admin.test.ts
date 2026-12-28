@@ -27,7 +27,7 @@ const fail = async (p: Promise<unknown>) => {
   }
   assert.fail("expected rejection");
 };
-async function staff(phone: string, role: "owner" | "orders" | "catalog" | "support" = "owner") {
+async function staff(phone: string, role: "owner" | "sales" | "accountant" | "warehouse" | "content" = "owner") {
   const u = await User.create({ phone, role, name: `کاربر ${phone.slice(-2)}` });
   return A.staffFromSession({ user: { id: String(u._id) } });
 }
@@ -39,7 +39,7 @@ test("assertOwnersRemain", () => {
 
 test("an owner cannot change their own role or status", async () => {
   const a = await staff("09130000001");
-  const e = await fail(T.updateMember(a, a.phone, { role: "catalog" }));
+  const e = await fail(T.updateMember(a, a.phone, { role: "content" }));
   assert.equal(e.status, 400);
   assert.match(e.message || "", /خودتان/);
   assert.equal((await fail(T.removeMember(a, a.phone))).status, 400);
@@ -71,24 +71,24 @@ test("demoting the only other active owner is refused when it would leave none",
   await T.updateMember(b, "09130000001", { active: false });
   // مدیر سفارش‌ها (نه مالک) نمی‌تواند تیم را تغییر دهد — این را route با requireCan می‌گیرد؛
   // این‌جا قاعده‌ی شمارش را مستقیم با یک تغییر ساختگی روی B می‌سنجیم:
-  const e = await fail(T.updateMember({ ...b, phone: "09130009999" } as typeof b, "09130000002", { role: "catalog" }));
+  const e = await fail(T.updateMember({ ...b, phone: "09130009999" } as typeof b, "09130000002", { role: "content" }));
   assert.equal(e.status, 400);
   assert.match(e.message || "", /مالک فعال/);
 });
 
 test("adding an active member twice is a conflict; a removed member can be re-added", async () => {
   const a = await staff("09130000001");
-  await T.addMember(a, { name: "کاتالوگ", phone: "09130000003", role: "catalog" });
-  assert.equal((await fail(T.addMember(a, { name: "دوباره", phone: "09130000003", role: "support" }))).status, 409);
+  await T.addMember(a, { name: "کاتالوگ", phone: "09130000003", role: "content" });
+  assert.equal((await fail(T.addMember(a, { name: "دوباره", phone: "09130000003", role: "warehouse" }))).status, 409);
   await T.removeMember(a, "09130000003");
-  const again = await T.addMember(a, { name: "برگشت", phone: "09130000003", role: "support" });
-  assert.equal(again.role, "support");
+  const again = await T.addMember(a, { name: "برگشت", phone: "09130000003", role: "warehouse" });
+  assert.equal(again.role, "warehouse");
   assert.equal(again.active, true);
 });
 
 test("a suspended member is locked out of the panel", async () => {
   const a = await staff("09130000001");
-  await T.addMember(a, { name: "پشتیبان", phone: "09130000004", role: "support" });
+  await T.addMember(a, { name: "پشتیبان", phone: "09130000004", role: "warehouse" });
   await T.updateMember(a, "09130000004", { active: false });
   const u = await User.findOne({ phone: "09130000004" });
   const e = await fail(A.staffFromSession({ user: { id: String(u!._id) } }));
@@ -97,12 +97,12 @@ test("a suspended member is locked out of the panel", async () => {
 
 test("listTeam puts owners first and invalid input is refused", async () => {
   const a = await staff("09130000001");
-  await T.addMember(a, { name: "سفارش", phone: "09130000005", role: "orders" });
+  await T.addMember(a, { name: "سفارش", phone: "09130000005", role: "sales" });
   const team = await T.listTeam();
   assert.equal(team[0].role, "owner");
-  assert.equal((await fail(T.addMember(a, { name: "x", phone: "123", role: "orders" }))).status, 400);
+  assert.equal((await fail(T.addMember(a, { name: "x", phone: "123", role: "sales" }))).status, 400);
   assert.equal((await fail(T.addMember(a, { name: "x", phone: "09130000006", role: "customer" }))).status, 400);
-  assert.equal((await fail(T.addMember(a, { name: "", phone: "09130000006", role: "orders" }))).status, 400);
+  assert.equal((await fail(T.addMember(a, { name: "", phone: "09130000006", role: "sales" }))).status, 400);
 });
 
 test("two owners suspending each other at the same moment never leaves zero active owners", async () => {
@@ -120,11 +120,20 @@ test("two owners suspending each other at the same moment never leaves zero acti
 test("adding an existing customer keeps their name; a blocked customer is refused", async () => {
   const a = await staff("09130000001");
   await User.create({ phone: "09130000007", name: "مشتری قدیمی" });
-  const m = await T.addMember(a, { name: "نام تازه", phone: "09130000007", role: "support" });
+  const m = await T.addMember(a, { name: "نام تازه", phone: "09130000007", role: "warehouse" });
   assert.equal(m.name, "مشتری قدیمی");
   await User.create({ phone: "09130000008", name: "مسدود", blocked: true });
-  const e = await fail(T.addMember(a, { name: "x", phone: "09130000008", role: "support" }));
+  const e = await fail(T.addMember(a, { name: "x", phone: "09130000008", role: "warehouse" }));
   assert.equal(e.status, 400);
   assert.match(e.message || "", /مسدود/);
   assert.equal((await User.findOne({ phone: "09130000008" }))?.blocked, true);
+});
+
+test("technical-expert flag is set on add and can be toggled", async () => {
+  const a = await staff("09130000090");
+  const m = await T.addMember(a, { name: "کارشناس", phone: "09130000091", role: "content", techExpert: true });
+  assert.equal(m.techExpert, true);
+  const off = await T.updateMember(a, "09130000091", { techExpert: false });
+  assert.equal(off.techExpert, false);
+  assert.equal(off.role, "content");
 });

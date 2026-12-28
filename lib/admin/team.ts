@@ -12,6 +12,8 @@ export interface TeamMember {
   phone: string;
   role: StaffRole;
   active: boolean;
+  /** کارشناس فنی: تأیید سازگاری و قطعات جایگزین */
+  techExpert: boolean;
   lastLoginAt: string | null;
 }
 
@@ -31,6 +33,7 @@ function toMember(u: UserDoc): TeamMember {
     phone: u.phone,
     role: u.role as StaffRole,
     active: u.staffActive !== false,
+    techExpert: u.techExpert === true,
     lastLoginAt: last && last.getTime() > EPOCH.getTime() ? last.toISOString() : null,
   };
 }
@@ -75,7 +78,7 @@ export async function addMember(_actor: StaffUser, raw: unknown): Promise<TeamMe
   const doc = await User.findOneAndUpdate(
     { phone },
     {
-      $set: { role, staffActive: true, ...(existing?.name ? {} : { name }) },
+      $set: { role, staffActive: true, techExpert: input.techExpert === true, ...(existing?.name ? {} : { name }) },
       $setOnInsert: { phone, lastLoginAt: EPOCH },
     },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
@@ -116,6 +119,7 @@ async function updateMemberNow(actor: StaffUser, rawPhone: string, raw: unknown)
 
   const set: Record<string, unknown> = { role: next.role, staffActive: next.staffActive };
   if ("name" in input) set.name = text(input.name, 60, "نام", true);
+  if ("techExpert" in input) set.techExpert = input.techExpert === true;
   const updated = await User.findOneAndUpdate({ phone }, { $set: set }, { returnDocument: "after" }).lean();
   return toMember(updated as UserDoc);
 }

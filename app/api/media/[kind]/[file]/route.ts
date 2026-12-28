@@ -12,6 +12,8 @@ export async function GET(_req: Request, { params }: { params: { kind: string; f
       "Content-Type": media.type,
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "public, max-age=31536000, immutable",
+      /* PDFِ آپلودی هیچ اسکریپتی روی دامنه‌ی سایت اجرا نکند */
+      ...(media.type === "application/pdf" ? { "Content-Security-Policy": "sandbox" } : {}),
     },
   });
 }

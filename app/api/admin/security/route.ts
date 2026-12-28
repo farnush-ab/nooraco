@@ -20,5 +20,5 @@ export async function PATCH(req: Request) {
       ...(body.otp !== undefined ? { otp: await saveOtpLimits(body.otp) } : {}),
       ...(blockedPhones ? { blockedPhones } : {}),
     };
-  });
+  }, "ویرایش تنظیمات ورود و OTP");
 }

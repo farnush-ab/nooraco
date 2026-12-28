@@ -18,5 +18,5 @@ export async function PATCH(req: Request, { params }: { params: { no: string } }
     return adminErrorResponse(err);
   }
   const action = (body as { action?: unknown })?.action === "cancel" ? "orders.cancel" : "orders";
-  return adminWrite(action, async (u) => ({ order: await adminOrderAction(params.no, body, { phone: u.phone, name: u.name }) }));
+  return adminWrite(action, async (u) => ({ order: await adminOrderAction(params.no, body, { phone: u.phone, name: u.name }) }), (r) => `سفارش ← ${(r as { order: { statusLabel: string } }).order.statusLabel}`, params.no);
 }

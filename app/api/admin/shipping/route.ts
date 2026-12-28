@@ -9,5 +9,5 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  return adminWrite("shipping", async () => ({ shipping: await saveShippingSettings(await readJson(req)) }));
+  return adminWrite("shipping", async () => ({ shipping: await saveShippingSettings(await readJson(req)) }), "ویرایش روش‌های ارسال");
 }

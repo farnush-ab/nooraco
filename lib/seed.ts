@@ -12,6 +12,7 @@ import { User } from "@/models/User";
 
 import { globalSingleton } from "@/lib/global-store";
 import { runCatalogImports } from "@/lib/catalog-import";
+import { runSchemaMigrations } from "@/lib/migrations";
 
 /* روی globalThis تا دو bundle هم‌زمان seed نکنند (E11000 در اولین بالا آمدن) */
 const state = globalSingleton("seed", () => ({ seeding: null as Promise<void> | null }));
@@ -60,6 +61,7 @@ async function seedOnce() {
       }
     }
   }
+  await runSchemaMigrations();
   if (process.env.SKIP_CATALOG_IMPORTS !== "1") await runCatalogImports();
 }
 

@@ -3,6 +3,8 @@ import {
   BadgePercent,
   BarChart3,
   Box,
+  ClipboardCheck,
+  History,
   CreditCard,
   Factory,
   FileText,
@@ -40,6 +42,8 @@ import { CustomersView } from "./CustomersView";
 import { PartRequestsView } from "./PartRequestsView";
 import { InsightsView } from "./InsightsView";
 import { ReportsView } from "./ReportsView";
+import { ApprovalsView } from "./ApprovalsView";
+import { ActivityView } from "./ActivityView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -68,6 +72,8 @@ export const SECTIONS: SectionDef[] = [
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد", View: CustomersView },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد", View: InsightsView },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
+  { id: "approvals", label: "تأیید تغییرات", icon: ClipboardCheck, group: "افراد", View: ApprovalsView },
+  { id: "activity", label: "فعالیت کارکنان", icon: History, group: "افراد", View: ActivityView },
   { id: "shipping", label: "ارسال", icon: Truck, group: "عملیات", View: ShippingView },
   { id: "part-requests", label: "درخواست قطعه", icon: Inbox, group: "عملیات", View: PartRequestsView },
   { id: "content", label: "محتوای سایت", icon: FileText, group: "محتوا", View: ContentView },

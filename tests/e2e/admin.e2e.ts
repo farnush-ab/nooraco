@@ -528,7 +528,7 @@ const listBehaviourCheck: Check = async (page, width) => {
 export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=products&t=list", session: owner, check: listBehaviourCheck },
   { path: "/admin?s=dashboard&menu=owner", session: owner, check: menuFor(OWNER_MENU) },
-  { path: "/admin?s=dashboard&menu=catalog", session: () => sessionFor("catalog", "09120006666"), check: menuFor(CATALOG_MENU) },
+  { path: "/admin?s=dashboard&menu=catalog", session: () => sessionFor("content", "09120006666"), check: menuFor(CATALOG_MENU) },
   { path: "/admin?s=dashboard", session: owner, check: drawerFocusCheck },
   { path: "/admin?s=nonsense", session: owner, check: unknownSectionCheck },
   { path: "/admin?s=categories", session: owner, check: categoriesCheck, ignoreConsole: [/status of 409/] },

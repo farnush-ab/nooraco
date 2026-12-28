@@ -32,10 +32,10 @@ export async function POST(req: Request) {
       sms: b?.sms === true,
     });
     return { balance: r.balance };
-  });
+  }, "تغییر دستی موجودی کیف پول");
 }
 
 /** تنظیمات کیف پول */
 export async function PATCH(req: Request) {
-  return adminWrite("wallet", async () => ({ settings: await saveWalletSettings(await readJson(req)) }));
+  return adminWrite("wallet", async () => ({ settings: await saveWalletSettings(await readJson(req)) }), "ویرایش تنظیمات کیف پول");
 }

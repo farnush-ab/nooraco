@@ -9,5 +9,5 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  return adminWrite("team", async (user) => ({ member: await addMember(user, await readJson(req)) }));
+  return adminWrite("team", async (user) => ({ member: await addMember(user, await readJson(req)) }), (r) => `افزودن «${(r as { member: { name: string; phone: string } }).member.name}» به تیم`);
 }

@@ -9,5 +9,5 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  return adminWrite("coupons", async () => ({ coupon: await createCoupon(await readJson(req)) }));
+  return adminWrite("coupons", async () => ({ coupon: await createCoupon(await readJson(req)) }), (r) => `ساخت کد تخفیف ${(r as { coupon: { code: string } }).coupon.code}`);
 }

@@ -30,6 +30,8 @@ export interface UserDoc {
   role: UserRole;
   blocked: boolean;
   staffActive: boolean;
+  /** کارشناس فنی: تأیید سازگاری و قطعات جایگزین */
+  techExpert: boolean;
   /** مشتری عمده (نماینده/کارگاه) درصد تخفیف ثابت دارد */
   customerType: CustomerType;
   /** ۰ تا ۱۰۰ */
@@ -74,12 +76,14 @@ const UserSchema = new Schema<UserDoc>(
     name: { type: String, default: "" },
     role: {
       type: String,
-      enum: ["customer", "owner", "orders", "catalog", "support"],
+      /* orders/catalog/support نقش‌های نسخه‌ی قبل‌اند؛ مهاجرت schema:roles-v3 آن‌ها را عوض می‌کند */
+      enum: ["customer", "owner", "sales", "accountant", "warehouse", "content", "orders", "catalog", "support"],
       default: "customer",
       index: true,
     },
     blocked: { type: Boolean, default: false, index: true },
     staffActive: { type: Boolean, default: true },
+    techExpert: { type: Boolean, default: false },
     customerType: { type: String, enum: ["retail", "wholesale"], default: "retail", index: true },
     wholesalePercent: { type: Number, default: 0, min: 0, max: 100 },
     wholesaleRequest: { type: WholesaleRequestSchema, default: () => ({}) },
