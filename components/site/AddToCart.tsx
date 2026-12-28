@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Cart, cartKey, useCart } from "@/lib/cart";
+import { nextWholesaleStep, unitPriceFor, type UnitPriceProduct } from "@/lib/sales/unit-price";
 import { primary, secondary } from "./styles";
 
 export interface AddableProduct {
@@ -14,12 +15,18 @@ export interface AddableProduct {
   price: number | null;
   available: boolean;
   variants: { id: string; label: string; sku: string; price: number | null; available: boolean }[];
+  /** قیمت عمده و پله‌ها (فقط برای حساب عمده‌ی تأییدشده پر است) */
+  wholesalePrice?: number | null;
+  wholesaleMinQty?: number;
+  tiers?: { minQty: number; price: number }[];
+  /** موجودی قابل فروش؛ null = شمارش نمی‌شود */
+  sellable?: number | null;
 }
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 /** compact: دکمه‌ی کوچک کارت محصول (بدون انتخاب گونه و تعداد) */
-export default function AddToCart({ product, compact = false }: { product: AddableProduct; compact?: boolean }) {
+export default function AddToCart({ product, compact = false, wholesale = false }: { product: AddableProduct; compact?: boolean; wholesale?: boolean }) {
   const cart = useCart();
   const firstOk = product.variants.find((v) => v.available) || product.variants[0];
   const [variantId, setVariantId] = useState(firstOk?.id || "");
@@ -29,6 +36,12 @@ export default function AddToCart({ product, compact = false }: { product: Addab
   const price = v ? v.price ?? product.price : product.price;
   const available = product.available && (v ? v.available : true);
   const inCart = cart.find((l) => l.key === cartKey(product.id, v?.id || ""));
+  const maxQty = Math.max(1, Math.min(999, product.sellable ?? 999));
+  /* قیمت عمده/پلکانی فقط روی کالای بدون گونه (همان قاعده‌ی priceCart) */
+  const pricing: UnitPriceProduct = { price, wholesalePrice: v ? null : product.wholesalePrice, wholesaleMinQty: product.wholesaleMinQty, tiers: v ? [] : product.tiers };
+  const unit = unitPriceFor(pricing, qty, wholesale);
+  const next = nextWholesaleStep(pricing, qty, wholesale);
+  const setQ = (n: number) => setQty(Math.max(1, Math.min(maxQty, Math.floor(n) || 1)));
 
   if (!available) return <p className={`${compact ? "text-[11px]" : "text-sm"} text-ink-900/50`}>ناموجود</p>;
   if (price === null) {
@@ -88,13 +101,20 @@ export default function AddToCart({ product, compact = false }: { product: Addab
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-12 items-center rounded-full border border-ink-900/20" role="group" aria-label="تعداد">
-          <button type="button" className="grid h-12 w-12 place-items-center" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="یکی کمتر">
+          <button type="button" className="grid h-12 w-12 place-items-center disabled:opacity-30" disabled={qty <= 1} onClick={() => setQ(qty - 1)} aria-label="یکی کمتر">
             <Minus className="h-4 w-4" />
           </button>
-          <span className="w-10 text-center text-sm" aria-live="polite">
-            {fa(qty)}
-          </span>
-          <button type="button" className="grid h-12 w-12 place-items-center" onClick={() => setQty((q) => Math.min(999, q + 1))} aria-label="یکی بیشتر">
+          {/* تعداد را می‌شود تایپ کرد: خرید عمده‌ی ۱۰۰تایی با دکمه‌ی + نمی‌شود */}
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="تعداد"
+            value={fa(qty)}
+            onChange={(e) => setQ(Number(e.target.value.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "")))}
+            onFocus={(e) => e.target.select()}
+            className="h-12 w-12 bg-transparent text-center text-base outline-none"
+          />
+          <button type="button" className="grid h-12 w-12 place-items-center disabled:opacity-30" disabled={qty >= maxQty} onClick={() => setQ(qty + 1)} aria-label="یکی بیشتر">
             <Plus className="h-4 w-4" />
           </button>
         </div>
@@ -103,6 +123,20 @@ export default function AddToCart({ product, compact = false }: { product: Addab
           {added ? "به سبد افزوده شد" : "افزودن به سبد"}
         </button>
       </div>
+      {wholesale && unit.price !== null && price !== null && unit.price < price ? (
+        <p className="text-xs text-ink-800" aria-live="polite">
+          {unit.kind === "tier" ? "قیمت پلکانی" : "قیمت عمده"}: هر عدد {fa(unit.price)} تومان — جمع {fa(unit.price * qty)} تومان
+        </p>
+      ) : null}
+      {next ? (
+        <p className="text-xs text-ink-900/60">
+          از {fa(next.minQty)} عدد، هر عدد {fa(next.price)} تومان{" "}
+          <button type="button" className="text-ink-800 underline underline-offset-4" onClick={() => setQ(next.minQty)}>
+            انتخاب {fa(next.minQty)} عدد
+          </button>
+        </p>
+      ) : null}
+      {product.sellable !== null && product.sellable !== undefined && product.sellable <= 10 ? <p className="text-xs text-ink-900/60">فقط {fa(product.sellable)} عدد در انبار</p> : null}
       {inCart ? (
         <p className="text-xs text-ink-900/60">
           {fa(inCart.qty)} عدد در سبد شماست —{" "}

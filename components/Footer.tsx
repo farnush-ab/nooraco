@@ -27,6 +27,7 @@ const cols: { title: string; items: Link[] }[] = [
     title: "نوراکو",
     items: [
       { label: "فروشگاه", href: "/shop" },
+      { label: "قطعه‌یاب", href: "/finder" },
       { label: "مجله", href: "/journal" },
       { label: "درخواست قطعه", href: "/parts" },
       { label: "حساب من", href: "/account" },

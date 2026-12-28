@@ -117,6 +117,48 @@ const productCheck: Check = async (page, width) => {
   await expectNoHorizontalScroll(page, label);
 };
 
+/** قطعه‌یاب: یک قطعه‌ی تأییدشده و یک تأییدنشده برای پایلوت JACK A5-AMH */
+async function seedFinder() {
+  await (await import("../../lib/mongodb")).dbConnect();
+  await (await import("../../lib/seed")).ensureSeeded();
+  const { Product } = await import("../../models/Product");
+  await Product.updateOne({ id: "pin-dbx1-100" }, { $set: { compatibleMachines: ["jack-a5-amh"], compatStatus: "verified", partNumber: "DBX1-100", country: "ژاپن", usage: "دوخت پارچه‌ی متوسط", stock: 4, minStock: 5 } });
+  /* سازگاری پیش‌نویس روی سایت دیده نمی‌شود */
+  await Product.updateOne({ id: { $ne: "pin-dbx1-100" } }, { $set: { compatibleMachines: ["jack-a5-amh"], compatStatus: "draft" } });
+}
+
+const finderCheck: Check = async (page, width) => {
+  const label = `/finder@${width}`;
+  await page.getByRole("heading", { level: 1, name: "قطعه‌ی چرخ‌تان را پیدا کنید" }).waitFor();
+  await page.getByRole("link", { name: /JACK/ }).first().click();
+  await page.waitForURL(/brand=jack/);
+  await page.getByRole("link", { name: /A5-AMH/ }).first().click();
+  await page.waitForURL(/model=jack-a5-amh/);
+  /* فقط یک دسته قطعه‌ی تأییدشده دارد → قدم «نوع قطعه» پرسیده نمی‌شود و نتیجه مستقیم می‌آید */
+  await shown(page, /۱ قطعه برای/).waitFor();
+  assert.equal(await page.locator("#results article").count(), 1, `${label}: only the verified part`);
+  await shown(page, "سازگاری تأییدشده‌ی کارشناس فنی").waitFor();
+  /* جستجوی مستقیم کد مدل، با فاصله و حروف کوچک */
+  await page.goto(page.url().replace(/\/finder.*$/, "/finder?q=a5 amh"));
+  await page.getByRole("link", { name: /JACK A5-AMH/ }).first().waitFor();
+  await page.goto(page.url().replace(/\/finder.*$/, "/finder?q=ZZZ999"));
+  await page.getByRole("link", { name: "درخواست قطعه بدهید" }).waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const productV3Check: Check = async (page, width) => {
+  const label = `/product(v3)@${width}`;
+  await shown(page, "پارت‌نامبر").waitFor();
+  await shown(page, /فقط ۴ عدد/).waitFor();
+  await shown(page, "کاربرد").waitFor();
+  await page.getByRole("link", { name: "JACK A5-AMH" }).waitFor();
+  /* سقف تعداد = موجودی قابل فروش */
+  const plus = page.getByRole("button", { name: "یکی بیشتر" });
+  for (let i = 0; i < 5; i++) if (await plus.isEnabled()) await plus.click();
+  assert.equal(await page.getByRole("textbox", { name: "تعداد" }).inputValue(), "۴", `${label}: qty capped at stock`);
+  await expectNoHorizontalScroll(page, label);
+};
+
 /** سبد را مستقیم در localStorage می‌گذارد (مثل وقتی مشتری از صفحه‌ی محصول افزوده) */
 async function fillCart(page: import("playwright").Page, qty = 2) {
   await page.evaluate((q) => {
@@ -215,6 +257,8 @@ export const PAGES: PageCase[] = [
   { path: "/journal", check: journalCheck },
   { path: "/shop", check: shopCheck },
   { path: "/product/pin-dbx1-100", check: productCheck },
+  { path: "/finder", setup: seedFinder, check: finderCheck },
+  { path: "/product/pin-dbx1-100?v3=1", setup: seedFinder, check: productV3Check },
   { path: "/cart", check: cartCheck },
   { path: "/checkout", session: customer("09124440001"), check: checkoutCheck },
   { path: "/account", session: customer("09124440002"), check: accountCheck },

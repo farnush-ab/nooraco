@@ -10,6 +10,7 @@ const fa = (n: number) => n.toLocaleString("fa-IR");
 /* لینک‌ها مطلق‌اند تا از صفحه‌های داخلی هم به بخش‌های لندینگ برسند */
 const links = [
   { label: "فروشگاه", href: "/shop" },
+  { label: "قطعه‌یاب", href: "/finder" },
   { label: "مجموعه", href: "/#bento" },
   { label: "چرخ‌ها", href: "/#chapters" },
   { label: "برندها", href: "/#brands" },

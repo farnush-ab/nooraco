@@ -85,13 +85,16 @@ export interface ShopProduct {
   /** قطعات جایگزین و مکمل تأییدشده */
   alternatives: ProductT[];
   complements: ProductT[];
+  /** این کالا قیمت عمده دارد (برای دعوت مشتری عادی به حساب عمده؛ خود قیمت پنهان است) */
+  wholesaleOffered: boolean;
 }
 
 export async function getShopProduct(id: string, view: PublicView = { wholesale: false }): Promise<ShopProduct | null> {
   await ready();
   const doc = await Product.findOne({ id: String(id || "") }).lean();
   if (!doc) return null;
-  const product = toPublicProduct(toProduct(doc), view);
+  const full = toProduct(doc);
+  const product = toPublicProduct(full, view);
   const linkedIds = [...product.alternatives, ...product.complements];
   const linked = linkedIds.length ? (await Product.find({ id: { $in: linkedIds } }).lean()).map((d) => toPublicProduct(toProduct(d), view)) : [];
   const pick = (ids: string[]) => ids.map((i) => linked.find((p) => p.id === i)).filter((p): p is ProductT => !!p);
@@ -107,5 +110,6 @@ export async function getShopProduct(id: string, view: PublicView = { wholesale:
     related: relatedDocs.filter((d) => !linkedIds.includes(d.id)).map((d) => toPublicProduct(toProduct(d), view)),
     alternatives: pick(product.alternatives),
     complements: pick(product.complements),
+    wholesaleOffered: full.wholesalePrice !== null || full.tiers.length > 0,
   };
 }

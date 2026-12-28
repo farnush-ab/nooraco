@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { field, primary } from "./styles";
 
-export default function PartRequestForm() {
-  const [machine, setMachine] = useState("");
+export default function PartRequestForm({ initialMachine = "" }: { initialMachine?: string } = {}) {
+  const [machine, setMachine] = useState(initialMachine.slice(0, 80));
   const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
