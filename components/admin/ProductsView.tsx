@@ -4,16 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Filter, Plus, Search } from "lucide-react";
 import { CsvDialog } from "./CsvDialog";
 import { adminFetch } from "@/lib/admin-client";
-import type { Product } from "@/lib/catalog-types";
-import type { ProductPage } from "@/lib/admin/products";
+import { stockState, sellableStock, type Product } from "@/lib/catalog-types";
+import type { EditResult, ProductLink, ProductPage } from "@/lib/admin/products";
 import type { SectionViewProps } from "./sections";
+import { canMutate } from "@/lib/roles";
 import { Button } from "./ui/Button";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { DataList } from "./ui/DataList";
 import { Field } from "./ui/Field";
 import { Sheet } from "./ui/Sheet";
 import { toast } from "./ui/toast";
-import { ProductForm, draftFromProduct, draftToBody, emptyDraft, similarDraft, type ProductDraft } from "./ProductForm";
+import { ProductForm, draftFromProduct, draftToBody, emptyDraft, isUnchanged, similarDraft, type ProductDraft } from "./ProductForm";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 const priceText = (p: Product) => (p.price === null ? "قیمت روی تماس" : `${fa(p.price)} تومان`);
@@ -21,12 +22,24 @@ const priceText = (p: Product) => (p.price === null ? "قیمت روی تماس"
 interface Filters {
   category: string;
   brand: string;
-  available: "" | "yes" | "no";
+  /** وضعیت فروش/موجودی: قابل فروش، ناموجود، رو به اتمام */
+  stock: "" | "in" | "low" | "out";
+  compat: "" | "draft" | "verified";
 }
-const NO_FILTERS: Filters = { category: "", brand: "", available: "" };
+const NO_FILTERS: Filters = { category: "", brand: "", stock: "", compat: "" };
+
+const STOCK_LABEL = { untracked: "", in: "", low: "رو به اتمام", out: "ناموجود" } as const;
+function stockText(p: Product): string {
+  const st = stockState(p);
+  if (st === "out") return "ناموجود";
+  const left = sellableStock(p);
+  if (left === null) return "موجود";
+  return st === "low" ? `${fa(left)} — ${STOCK_LABEL.low}` : `${fa(left)} عدد`;
+}
 
 export function ProductsView({ state, reload }: SectionViewProps) {
-  const catalog = state.catalog || { categories: [], brands: [], machines: [] };
+  const catalog = state.catalog || { categories: [], brands: [], machines: [], machineBrands: [] };
+  const access = { role: state.me.role, techExpert: state.me.techExpert };
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filters, setFiltersRaw] = useState<Filters>(NO_FILTERS);
@@ -41,6 +54,10 @@ export function ProductsView({ state, reload }: SectionViewProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [draft, setDraft] = useState<ProductDraft | null>(null);
+  /* نسخه‌ی ذخیره‌شده: فقط فیلدهای تغییرکرده فرستاده می‌شوند */
+  const [original, setOriginal] = useState<ProductDraft | null>(null);
+  const [current, setCurrent] = useState<Product | null>(null);
+  const [links, setLinks] = useState<ProductLink[]>([]);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,7 +81,10 @@ export function ProductsView({ state, reload }: SectionViewProps) {
     if (debounced) params.set("q", debounced);
     if (filters.category) params.set("category", filters.category);
     if (filters.brand) params.set("brand", filters.brand);
-    if (filters.available) params.set("available", filters.available);
+    if (filters.stock === "out") params.set("stock", "out");
+    else if (filters.stock === "low") params.set("stock", "low");
+    else if (filters.stock === "in") params.set("available", "yes");
+    if (filters.compat) params.set("compat", filters.compat);
     try {
       const seq = ++latest.current;
       const result = await adminFetch<ProductPage>(`/api/admin/products?${params}`);
@@ -87,14 +107,21 @@ export function ProductsView({ state, reload }: SectionViewProps) {
   }, [fetchList]);
 
   const activeFilters = Object.values(filters).filter(Boolean).length;
+  const canCreate = canMutate(access.role, "products");
+  const canDelete = canMutate(access.role, "products");
+  const canSave = canCreate || canMutate(access.role, "products.price") || canMutate(access.role, "inventory");
   const categoryName = (id: string) => catalog.categories.find((c) => c.id === id)?.name || id;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   async function open(p: Product) {
     setFormError("");
     try {
-      const { product } = await adminFetch<{ product: Product }>(`/api/admin/products/${encodeURIComponent(p.id)}`);
-      setDraft(draftFromProduct(product));
+      const r = await adminFetch<{ product: Product; links: ProductLink[] }>(`/api/admin/products/${encodeURIComponent(p.id)}`);
+      const d = draftFromProduct(r.product);
+      setCurrent(r.product);
+      setLinks(r.links || []);
+      setOriginal(d);
+      setDraft(d);
     } catch (err) {
       toast(err instanceof Error ? err.message : "خواندن محصول انجام نشد", "error");
     }
@@ -102,13 +129,22 @@ export function ProductsView({ state, reload }: SectionViewProps) {
 
   async function save(addSimilar: boolean) {
     if (!draft) return;
+    if (draft.id && isUnchanged(draft, original)) {
+      close();
+      return;
+    }
     setBusy(true);
     setFormError("");
     try {
       const path = draft.id ? `/api/admin/products/${encodeURIComponent(draft.id)}` : "/api/admin/products";
-      await adminFetch(path, { method: draft.id ? "PATCH" : "POST", body: JSON.stringify(draftToBody(draft)) });
-      toast("ذخیره شد");
-      setDraft(addSimilar ? similarDraft(draft) : null);
+      const r = await adminFetch<Partial<EditResult>>(path, { method: draft.id ? "PATCH" : "POST", body: JSON.stringify(draftToBody(draft, draft.id ? original : null)) });
+      toast(r.pending ? "ذخیره شد؛ تغییر قیمت برای تأیید مدیر فرستاده شد" : "ذخیره شد");
+      if (addSimilar) {
+        setDraft(similarDraft(draft));
+        setOriginal(null);
+        setCurrent(null);
+        setLinks([]);
+      } else close();
       await Promise.all([fetchList(), reload()]);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "ذخیره انجام نشد");
@@ -117,14 +153,29 @@ export function ProductsView({ state, reload }: SectionViewProps) {
     }
   }
 
+  function close() {
+    setDraft(null);
+    setOriginal(null);
+    setCurrent(null);
+    setLinks([]);
+  }
+
+  function startNew() {
+    setFormError("");
+    setOriginal(null);
+    setCurrent(null);
+    setLinks([]);
+    setDraft(emptyDraft(filters.category));
+  }
+
   async function remove() {
     if (!draft?.id) return;
     setConfirmDelete(false);
     setBusy(true);
     try {
-      await adminFetch(`/api/admin/products/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
-      toast("حذف شد");
-      setDraft(null);
+      const r = await adminFetch<{ pending: unknown }>(`/api/admin/products/${encodeURIComponent(draft.id)}`, { method: "DELETE" });
+      toast(r.pending ? "درخواست حذف برای تأیید مدیر فرستاده شد" : "حذف شد");
+      close();
       await Promise.all([fetchList(), reload()]);
     } catch (err) {
       toast(err instanceof Error ? err.message : "حذف انجام نشد", "error");
@@ -156,10 +207,18 @@ export function ProductsView({ state, reload }: SectionViewProps) {
         </select>
       </Field>
       <Field label="موجودی" htmlFor={`${prefix}-av`}>
-        <select id={`${prefix}-av`} value={filters.available} onChange={(e) => setFilters({ ...filters, available: e.target.value as Filters["available"] })}>
+        <select id={`${prefix}-av`} value={filters.stock} onChange={(e) => setFilters({ ...filters, stock: e.target.value as Filters["stock"] })}>
           <option value="">همه</option>
-          <option value="yes">موجود</option>
-          <option value="no">ناموجود</option>
+          <option value="in">قابل فروش</option>
+          <option value="low">رو به اتمام</option>
+          <option value="out">ناموجود</option>
+        </select>
+      </Field>
+      <Field label="سازگاری" htmlFor={`${prefix}-cp`}>
+        <select id={`${prefix}-cp`} value={filters.compat} onChange={(e) => setFilters({ ...filters, compat: e.target.value as Filters["compat"] })}>
+          <option value="">همه</option>
+          <option value="draft">در انتظار تأیید فنی</option>
+          <option value="verified">تأییدشده</option>
         </select>
       </Field>
     </>
@@ -170,7 +229,7 @@ export function ProductsView({ state, reload }: SectionViewProps) {
       <div className="adm-page-head">
         <div>
           <h1>محصولات</h1>
-          <p>جستجو با نام، کد قطعه یا مدل چرخ.</p>
+          <p>جستجو با نام، کد قطعه، پارت‌نامبر یا مدل چرخ.</p>
         </div>
         <div className="adm-head-actions">
           <Button onClick={() => setCsvOpen(true)}>
@@ -178,10 +237,8 @@ export function ProductsView({ state, reload }: SectionViewProps) {
           </Button>
           <Button
             variant="primary"
-            onClick={() => {
-              setFormError("");
-              setDraft(emptyDraft(filters.category));
-            }}
+            onClick={startNew}
+            hidden={!canCreate}
           >
             <Plus aria-hidden /> افزودن محصول
           </Button>
@@ -196,7 +253,7 @@ export function ProductsView({ state, reload }: SectionViewProps) {
           <label htmlFor="p-search" className="adm-sr-only">
             جستجوی محصول
           </label>
-          <input id="p-search" type="search" placeholder="نام، کد قطعه یا مدل چرخ" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input id="p-search" type="search" placeholder="نام، کد، پارت‌نامبر یا مدل چرخ" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="adm-filters-inline">{filterFields("pf")}</div>
         <Button className="adm-filters-btn" onClick={() => setFiltersOpen(true)}>
@@ -244,7 +301,17 @@ export function ProductsView({ state, reload }: SectionViewProps) {
               },
               { key: "cat", label: "دسته", render: (p) => categoryName(p.category) },
               { key: "price", label: "قیمت", render: priceText },
-              { key: "av", label: "وضعیت", render: (p) => (p.available ? "موجود" : "ناموجود") },
+              {
+                key: "av",
+                label: "موجودی",
+                render: (p) => <span className={`adm-stock ${stockState(p)}`}>{stockText(p)}</span>,
+              },
+              {
+                key: "compat",
+                label: "سازگاری",
+                desktopOnly: true,
+                render: (p) => (p.compatStatus === "verified" ? "تأییدشده" : p.compatibleMachines.length || p.alternatives.length ? "پیش‌نویس" : "—"),
+              },
             ]}
           />
           {pages > 1 ? (
@@ -287,33 +354,56 @@ export function ProductsView({ state, reload }: SectionViewProps) {
         open={!!draft}
         wide
         title={draft?.id ? "ویرایش محصول" : "افزودن محصول"}
-        onClose={() => setDraft(null)}
+        onClose={close}
         footer={
           draft ? (
             <>
               {draft.id ? (
-                <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
-                  حذف محصول
-                </Button>
+                canDelete ? (
+                  <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+                    حذف محصول
+                  </Button>
+                ) : null
               ) : (
                 <Button onClick={() => void save(true)} disabled={busy}>
                   ذخیره و افزودن مشابه
                 </Button>
               )}
-              <Button variant="primary" onClick={() => void save(false)} disabled={busy}>
-                ذخیره
-              </Button>
+              {canSave ? (
+                <Button variant="primary" onClick={() => void save(false)} disabled={busy}>
+                  ذخیره
+                </Button>
+              ) : (
+                <Button onClick={close}>بستن</Button>
+              )}
             </>
           ) : null
         }
       >
-        {draft ? <ProductForm draft={draft} setDraft={setDraft} catalog={catalog} error={formError} onSubmit={() => void save(false)} /> : null}
+        {draft ? (
+          <ProductForm
+            draft={draft}
+            setDraft={setDraft}
+            catalog={catalog}
+            error={formError}
+            onSubmit={() => void save(false)}
+            access={access}
+            product={current}
+            links={links}
+          />
+        ) : null}
       </Sheet>
 
       <ConfirmDialog
         open={confirmDelete}
         title="حذف محصول"
-        message={draft ? `«${draft.name}» (${draft.sku}) و عکس‌هایش حذف شود؟` : ""}
+        message={
+          draft
+            ? access.role === "owner"
+              ? `«${draft.name}» (${draft.sku}) و عکس‌هایش حذف شود؟`
+              : `درخواست حذف «${draft.name}» برای تأیید مدیر فرستاده شود؟`
+            : ""
+        }
         confirmLabel="حذف"
         tone="danger"
         busy={busy}

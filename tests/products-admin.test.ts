@@ -72,7 +72,7 @@ test("unknown category, brand or machine is refused", async () => {
 });
 
 test("search by name, sku and machine model; regex characters are safe", async () => {
-  const m = await C.createMachine({ brand: "juki", model: "DDL-8700", type: "straight" });
+  const m = await C.createMachine({ brandName: "JUKI", model: "DDL-8700", type: "straight" });
   await P.createProduct({ ...base, sku: "GEAR-77", name: "چرخ‌دنده‌ی تست", compatibleMachines: [m.id] });
   assert.ok((await P.listProducts({ q: "dbx" })).items.some((p) => p.sku === "PIN-DBX1-90"));
   assert.ok((await P.listProducts({ q: "سوزن" })).items.length >= 1);

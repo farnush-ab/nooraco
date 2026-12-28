@@ -49,7 +49,32 @@ export async function migrateLegacyRoles(): Promise<void> {
   }
 }
 
-const SCHEMA_JOBS: OneTimeJob[] = [{ id: "schema:roles-v3", run: migrateLegacyRoles }];
+/**
+ * برند چرخ از برند قطعه جدا شد: برای هر برندی که مدل چرخ داشت، برند چرخی با همان id و نام ساخته می‌شود
+ * (پیوندها دست نمی‌خورند). پایلوت سند ۳.۰ هم آماده می‌شود: JACK ← A5-AMH.
+ */
+export async function migrateMachineBrands(): Promise<void> {
+  const { Machine } = await import("@/models/Machine");
+  const { MachineBrand } = await import("@/models/MachineBrand");
+  const { Brand } = await import("@/models/Brand");
+  const ids = (await Machine.distinct("brand")) as string[];
+  const names = new Map((await Brand.find({ id: { $in: ids } }).select("id name").lean()).map((b) => [b.id, b.name]));
+  let sort = await MachineBrand.countDocuments();
+  for (const id of ids) {
+    await MachineBrand.updateOne({ id }, { $setOnInsert: { id, name: names.get(id) || id.toUpperCase(), sort: sort++ } }, { upsert: true });
+  }
+  const jack = (await MachineBrand.findOne({ name: /^jack$/i }).lean())?.id || "jack";
+  await MachineBrand.updateOne({ id: jack }, { $setOnInsert: { id: jack, name: "JACK", sort: sort++ } }, { upsert: true });
+  if (!(await Machine.exists({ brand: jack, model: "A5-AMH" }))) {
+    const taken = await Machine.exists({ id: "jack-a5-amh" });
+    await Machine.create({ id: taken ? `jack-a5-amh-${Date.now().toString(36)}` : "jack-a5-amh", brand: jack, model: "A5-AMH", type: "straight", sort: await Machine.countDocuments() });
+  }
+}
+
+const SCHEMA_JOBS: OneTimeJob[] = [
+  { id: "schema:roles-v3", run: migrateLegacyRoles },
+  { id: "schema:machine-brands-v3", run: migrateMachineBrands },
+];
 
 /** مهاجرت‌های ساختاری؛ برخلاف درون‌ریزی کاتالوگ در تست هم اجرا می‌شوند */
 export async function runSchemaMigrations(extra: OneTimeJob[] = []): Promise<void> {

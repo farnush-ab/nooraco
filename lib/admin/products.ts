@@ -603,3 +603,17 @@ export async function listProducts(query: ProductQuery): Promise<ProductPage> {
 }
 
 export { fa };
+
+export interface ProductLink {
+  id: string;
+  name: string;
+  sku: string;
+}
+
+/** نام و کد محصولات جایگزین/مکمل، برای نمایش در فرم */
+export async function productLinks(ids: string[]): Promise<ProductLink[]> {
+  if (!ids.length) return [];
+  await ready();
+  const docs = await Product.find({ id: { $in: ids } }).select("id name sku").lean();
+  return docs.map((d) => ({ id: d.id, name: d.name, sku: d.sku }));
+}

@@ -71,22 +71,41 @@ test("brand names are unique regardless of case; in-use brands cannot be deleted
 });
 
 test("machines: normalised model, unique per brand, delete unlinks products", async () => {
-  const m = await C.createMachine({ brand: "juki", model: " ddl-۸۷۰۰ ", type: "straight" });
+  const m = await C.createMachine({ brandName: " JUKI ", model: " ddl-۸۷۰۰ ", type: "straight" });
   assert.equal(m.model, "DDL-8700");
+  assert.equal(m.brand, "juki");
   assert.equal(m.id, "juki-ddl-8700");
   assert.equal((await status(C.createMachine({ brand: "juki", model: "DDL-8700", type: "straight" })))?.status, 409);
+  /* برند قطعه، برند چرخ نیست */
+  assert.equal((await status(C.createMachine({ brand: "dbx", model: "X1", type: "straight" })))?.status, 400);
   assert.equal((await status(C.createMachine({ brand: "nobrand", model: "X1", type: "straight" })))?.status, 400);
   await Product.updateMany({ sku: { $in: ["PIN-DBX1-100", "SH-GEAR-DDL"] } }, { $set: { compatibleMachines: [m.id] } });
   assert.deepEqual(await C.deleteMachine(m.id), { unlinked: 2 });
   assert.equal(await Product.countDocuments({ compatibleMachines: m.id }), 0);
 });
 
-test("a brand with machine models cannot be deleted", async () => {
-  await C.createBrand({ name: "Brand With Machines" });
-  await C.createMachine({ brand: "brand-with-machines", model: "Z1", type: "overlock" });
-  const e = await status(C.deleteBrand("brand-with-machines"));
-  assert.equal(e?.status, 409);
-  assert.match(e?.message || "", /مدل/);
+test("machine brands are separate from part brands: created inline, case-insensitive, renamed, removed with their last model", async () => {
+  const { MachineBrand } = await import("../models/MachineBrand");
+  const a = await C.createMachine({ brandName: "Siruba", model: "700K", type: "overlock" });
+  const b = await C.createMachine({ brandName: "siruba", model: "747K", type: "overlock" });
+  assert.equal(a.brand, b.brand);
+  assert.equal(await MachineBrand.countDocuments({ id: a.brand }), 1);
+  assert.deepEqual(await C.renameMachineBrand(a.brand, "SIRUBA"), { id: a.brand, name: "SIRUBA" });
+  /* حذف برند قطعه به مدل‌های چرخ کاری ندارد */
+  await C.createBrand({ name: "Part Only" });
+  await C.deleteBrand("part-only");
+  await C.deleteMachine(a.id);
+  assert.equal(await MachineBrand.countDocuments({ id: a.brand }), 1, "still has a model");
+  await C.deleteMachine(b.id);
+  assert.equal(await MachineBrand.countDocuments({ id: a.brand }), 0, "removed with its last model");
+});
+
+test("the JACK A5-AMH pilot is ready after migrations", async () => {
+  const { Machine } = await import("../models/Machine");
+  const { MachineBrand } = await import("../models/MachineBrand");
+  const jack = await MachineBrand.findOne({ name: "JACK" }).lean();
+  assert.ok(jack);
+  assert.ok(await Machine.exists({ brand: jack!.id, model: "A5-AMH" }));
 });
 
 test("replacing a category image deletes the old file reference only when it was a media url", async () => {

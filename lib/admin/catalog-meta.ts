@@ -9,6 +9,7 @@ import { MACHINE_TYPES, type Brand as BrandT, type Category as CategoryT, type C
 import { Brand } from "@/models/Brand";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
+import { MachineBrand } from "@/models/MachineBrand";
 import { Product } from "@/models/Product";
 import { asInput, clean, fa, mediaField, nextSort, ready, text, uniqueId } from "./common";
 
@@ -134,9 +135,9 @@ export async function deleteBrand(id: string): Promise<void> {
   await ready();
   const current = await Brand.findOne({ id }).lean();
   if (!current) throw new AdminError("برند پیدا نشد", 404);
-  const [products, machines] = await Promise.all([Product.countDocuments({ brand: id }), Machine.countDocuments({ brand: id })]);
-  if (products || machines) {
-    throw new AdminError(`این برند ${fa(products)} محصول و ${fa(machines)} مدل چرخ دارد؛ اول آن‌ها را جابه‌جا یا حذف کنید`, 409);
+  const products = await Product.countDocuments({ brand: id });
+  if (products) {
+    throw new AdminError(`این برند ${fa(products)} محصول دارد؛ اول آن‌ها را جابه‌جا یا حذف کنید`, 409);
   }
   await Brand.deleteOne({ id });
   await deleteRemovedMedia(current.logo ? [current.logo] : [], []);
@@ -159,16 +160,30 @@ function normalizeModel(v: unknown): string {
   return s;
 }
 
+/** برند چرخ با نام؛ اگر هم‌نامش (بی‌توجه به حروف بزرگ و کوچک) هست همان برمی‌گردد */
+export async function ensureMachineBrand(rawName: unknown): Promise<string> {
+  const name = toEnDigits(normalizeFaText(typeof rawName === "string" ? rawName : "")).replace(/\s+/g, " ").trim();
+  if (!name) throw new AdminError("نام برند چرخ لازم است", 400);
+  if (name.length > 40) throw new AdminError("نام برند چرخ حداکثر ۴۰ نویسه است", 400);
+  const existing = await MachineBrand.findOne({ name: new RegExp(`^${escapeRegex(name)}$`, "i") }).lean();
+  if (existing) return existing.id;
+  const id = await uniqueId(MachineBrand as unknown as Model<{ id: string }>, slugify(name), "mb");
+  await MachineBrand.create({ id, name, sort: await nextSort(MachineBrand as never) });
+  return id;
+}
+
 async function machineFields(raw: unknown, current: MachineT | null) {
   const input = asInput(raw);
   const has = (k: string) => k in input;
-  const brand = has("brand") || !current ? String(input.brand || "") : current.brand;
-  if (!brand || !(await Brand.exists({ id: brand }))) throw new AdminError("برند پیدا نشد", 400);
+  /* برند چرخ: یا id برند موجود، یا brandName برای ساختن برند تازه از همان فرم */
+  let brand = has("brand") || !current ? String(input.brand || "") : current.brand;
+  if (typeof input.brandName === "string" && input.brandName.trim()) brand = await ensureMachineBrand(input.brandName);
+  if (!brand || !(await MachineBrand.exists({ id: brand }))) throw new AdminError("برند چرخ پیدا نشد", 400);
   const model = has("model") || !current ? normalizeModel(input.model) : current.model;
   const type = (has("type") || !current ? input.type : current.type) as MachineType;
   if (!MACHINE_TYPES.includes(type)) throw new AdminError("نوع چرخ نامعتبر است", 400);
   const dup = await Machine.findOne({ brand, model, ...(current ? { id: { $ne: current.id } } : {}) }).lean();
-  if (dup) throw new AdminError("این مدل برای این برند ثبت شده است", 409);
+  if (dup) throw new AdminError("این مدل برای این برند چرخ ثبت شده است", 409);
   return { brand, model, type };
 }
 
@@ -179,6 +194,19 @@ export async function createMachine(input: unknown): Promise<MachineT> {
   const doc = await Machine.create({ ...f, id, sort: await nextSort(Machine as never) });
   invalidateStoreCache();
   return clean<MachineT>(doc);
+}
+
+/** تغییر نام برند چرخ */
+export async function renameMachineBrand(id: string, rawName: unknown): Promise<{ id: string; name: string }> {
+  await ready();
+  const name = toEnDigits(normalizeFaText(typeof rawName === "string" ? rawName : "")).replace(/\s+/g, " ").trim();
+  if (!name || name.length > 40) throw new AdminError("نام برند چرخ باید ۱ تا ۴۰ نویسه باشد", 400);
+  const dup = await MachineBrand.findOne({ id: { $ne: id }, name: new RegExp(`^${escapeRegex(name)}$`, "i") }).lean();
+  if (dup) throw new AdminError("برند چرخی با این نام هست", 409);
+  const doc = await MachineBrand.findOneAndUpdate({ id }, { $set: { name } }, { returnDocument: "after" }).lean();
+  if (!doc) throw new AdminError("برند چرخ پیدا نشد", 404);
+  invalidateStoreCache();
+  return { id: doc.id, name: doc.name };
 }
 
 export async function updateMachine(id: string, input: unknown): Promise<MachineT> {
@@ -196,7 +224,9 @@ export async function deleteMachine(id: string): Promise<{ unlinked: number }> {
   await ready();
   if (!(await Machine.exists({ id }))) throw new AdminError("مدل چرخ پیدا نشد", 404);
   const res = await Product.updateMany({ compatibleMachines: id }, { $pull: { compatibleMachines: id } });
-  await Machine.deleteOne({ id });
+  const gone = await Machine.findOneAndDelete({ id }).lean();
+  /* برند چرخی که دیگر مدلی ندارد، خودش هم می‌رود تا فهرست‌ها تمیز بمانند */
+  if (gone && !(await Machine.exists({ brand: gone.brand }))) await MachineBrand.deleteOne({ id: gone.brand });
   invalidateStoreCache();
   return { unlinked: res.modifiedCount };
 }

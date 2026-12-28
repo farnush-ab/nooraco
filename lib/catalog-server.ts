@@ -6,6 +6,7 @@ import type {
   Category as CategoryT,
   Faq as FaqT,
   Machine as MachineT,
+  MachineBrand as MachineBrandT,
   Post as PostT,
   Product as ProductT,
   SiteStat,
@@ -15,6 +16,7 @@ import { Faq } from "@/models/Faq";
 import { Post } from "@/models/Post";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
+import { MachineBrand } from "@/models/MachineBrand";
 import { Product } from "@/models/Product";
 import { toProduct, toPublicProduct } from "@/lib/product-shape";
 import { Settings } from "@/models/Settings";
@@ -87,20 +89,24 @@ export interface CatalogMeta {
   categories: CategoryT[];
   brands: BrandT[];
   machines: MachineT[];
+  /** برندهای چرخ (جدا از برند قطعه) */
+  machineBrands: MachineBrandT[];
 }
 
 export async function getCatalogMeta(): Promise<CatalogMeta> {
   return cached("meta", async () => {
     await ready();
-    const [categories, brands, machines] = await Promise.all([
+    const [categories, brands, machines, machineBrands] = await Promise.all([
       Category.find().sort({ sort: 1 }).lean(),
       Brand.find().sort({ sort: 1 }).lean(),
       Machine.find().sort({ sort: 1 }).lean(),
+      MachineBrand.find().sort({ sort: 1, name: 1 }).lean(),
     ]);
     return {
       categories: categories.map((d) => clean<CategoryT>(d as unknown as Record<string, unknown>)),
       brands: brands.map((d) => clean<BrandT>(d as unknown as Record<string, unknown>)),
       machines: machines.map((d) => clean<MachineT>(d as unknown as Record<string, unknown>)),
+      machineBrands: machineBrands.map((d) => clean<MachineBrandT>(d as unknown as Record<string, unknown>)),
     };
   });
 }

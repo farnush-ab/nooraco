@@ -34,7 +34,7 @@ test("seeds an empty database from landing data", async () => {
   assert.equal(await M.Brand.countDocuments(), 10);
   assert.equal(await M.Brand.countDocuments({ inHouse: true }), 2);
   assert.equal(await M.Product.countDocuments({ featured: true }), 4);
-  assert.equal(await M.Machine.countDocuments(), 0);
+  assert.equal(await M.Machine.countDocuments(), 1, "the JACK A5-AMH pilot");
   assert.ok(await M.Settings.findOne({ key: "store" }));
   assert.equal((await M.User.findOne({ phone: "09120000001" }))?.role, "owner");
   assert.equal((await M.User.findOne({ phone: "09120000002" }))?.role, "owner");

@@ -29,6 +29,8 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
   const [meta, data, me] = await Promise.all([getCatalogMeta(), listShopProducts({ q, ...f, page }), currentCustomer()]);
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const brandName = (id: string) => meta.brands.find((b) => b.id === id)?.name || "";
+  /* برند چرخ جدا از برند قطعه است */
+  const machineBrandName = (id: string) => meta.machineBrands.find((b) => b.id === id)?.name || "";
   const iconOf = (catId: string) => {
     const c = meta.categories.find((x) => x.id === catId);
     const parent = c?.parent ? meta.categories.find((x) => x.id === c.parent) : null;
@@ -94,7 +96,7 @@ export default async function ShopPage({ searchParams }: { searchParams: SP }) {
             <option value="">همه‌ی مدل‌ها</option>
             {meta.machines.map((m) => (
               <option key={m.id} value={m.id}>
-                {brandName(m.brand)} {m.model}
+                {machineBrandName(m.brand)} {m.model}
               </option>
             ))}
           </select>

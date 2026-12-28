@@ -27,6 +27,8 @@ export default async function ProductPage({ params }: { params: { id: string } }
   const icon = category?.icon || parentCategory?.icon || "gear";
   const shipping = settings.shipping.methods.filter((m) => m.enabled);
   const brandName = (id: string) => meta.brands.find((b) => b.id === id)?.name || "";
+  /* برند چرخ جدا از برند قطعه است */
+  const machineBrandName = (id: string) => meta.machineBrands.find((b) => b.id === id)?.name || "";
 
   return (
     <SiteShell>
@@ -130,7 +132,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
                 {machines.map((m) => (
                   <li key={m.id}>
                     <a href={`/shop?machine=${m.id}`} className="chip min-h-11 normal-case tracking-normal">
-                      {brandName(m.brand)} {m.model}
+                      {machineBrandName(m.brand)} {m.model}
                     </a>
                   </li>
                 ))}

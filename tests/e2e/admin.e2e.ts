@@ -110,7 +110,9 @@ const machinesCheck: Check = async (page, width) => {
   const model = `F007-${width}`;
   await page.getByRole("button", { name: "افزودن مدل" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("برند").selectOption({ label: "SIRUBA" });
+  /* برند چرخ جدا از برند قطعه است؛ برند تازه از همین فرم ساخته می‌شود */
+  await dialog.getByLabel("برند چرخ").selectOption({ label: "+ برند تازه…" });
+  await dialog.getByLabel("نام برند تازه").fill("SIRUBA");
   await dialog.getByLabel("کد مدل").fill(model.toLowerCase());
   await dialog.getByLabel("نوع چرخ").selectOption({ label: "میاندوز" });
   await page.getByRole("button", { name: "ذخیره", exact: true }).click();
@@ -132,15 +134,15 @@ const productsCheck: Check = async (page, width) => {
   await dialog.getByLabel("نام محصول").fill("سوزن DBx1 سایز ۹۰");
   await dialog.getByLabel("کد قطعه").fill(sku.toLowerCase());
   await dialog.getByLabel("دسته", { exact: true }).selectOption({ label: "سوزن" });
-  await dialog.getByLabel("برند", { exact: true }).selectOption({ label: "PIN" });
+  await dialog.getByLabel("برند قطعه").selectOption({ label: "PIN" });
   // نقطه‌ی هزارگان: راهنما همان چیزی را نشان می‌دهد که سرور ذخیره می‌کند
-  await dialog.getByLabel("قیمت", { exact: true }).fill("۲۵۰.۰۰۰");
+  await dialog.getByLabel("قیمت خرده‌فروشی").fill("۲۵۰.۰۰۰");
   await dialog.getByText("۲۵۰٬۰۰۰ تومان").waitFor();
-  await dialog.getByLabel("قیمت", { exact: true }).fill("12.5");
+  await dialog.getByLabel("قیمت خرده‌فروشی").fill("12.5");
   await dialog.getByText("قیمت اعشار ندارد", { exact: false }).waitFor();
-  await dialog.getByLabel("قیمت", { exact: true }).fill("۱۲۰۰۰۰");
+  await dialog.getByLabel("قیمت خرده‌فروشی").fill("۱۲۰۰۰۰");
   await dialog.getByText("۱۲۰٬۰۰۰ تومان").waitFor();
-  await dialog.locator('input[type="file"]').setInputFiles(FIXTURE_PNG);
+  await dialog.locator('input[type="file"][accept^="image"]').setInputFiles(FIXTURE_PNG);
   await dialog.locator(".adm-image img").first().waitFor({ timeout: 15_000 });
   await expectNoHorizontalScroll(page, `${label} form`);
   await dialog.getByRole("button", { name: "ذخیره و افزودن مشابه" }).click();
@@ -159,10 +161,28 @@ const productsCheck: Check = async (page, width) => {
   await page.getByLabel("جستجوی محصول").fill(sku);
   await page.locator(".adm-result-count").filter({ hasText: "۱ محصول" }).waitFor();
   await visible(page, sku).click();
-  await dialog.getByLabel("قیمت", { exact: true }).fill("130000");
+  await dialog.getByLabel("قیمت خرده‌فروشی").fill("130000");
+  /* سند ۳.۰: قیمت عمده، شمارش موجودی، سازگاری با پایلوت JACK A5-AMH و تأیید فنی */
+  await dialog.getByLabel("قیمت عمده").fill("110000");
+  await dialog.getByLabel("حداقل تعداد عمده").fill("10");
+  await dialog.getByRole("switch", { name: "شمارش موجودی" }).click();
+  await dialog.getByLabel("موجودی انبار").fill("3");
+  await dialog.getByLabel("حداقل موجودی").fill("5");
+  await dialog.getByLabel("قفسه").fill("A");
+  await dialog.locator("summary", { hasText: "سازگاری و قطعات مرتبط" }).click();
+  await dialog.getByLabel("مدل‌های چرخ سازگار").fill("A5");
+  await dialog.getByRole("checkbox", { name: "A5-AMH" }).check();
+  await dialog.getByRole("switch", { name: "سازگاری را بررسی کردم؛ با ذخیره تأیید شود" }).click();
+  await expectNoHorizontalScroll(page, `${label} full form`);
   await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
   await expectToast(page, "ذخیره شد");
   await visible(page, "۱۳۰٬۰۰۰").waitFor();
+  /* ۳ عدد با حداقل ۵ = رو به اتمام */
+  await visible(page, "رو به اتمام").waitFor();
+  await visible(page, sku).click();
+  await dialog.locator(".adm-badge.ok", { hasText: "تأییدشده" }).waitFor();
+  await dialog.locator("summary", { hasText: "تاریخچه‌ی قیمت" }).waitFor();
+  await dialog.getByRole("button", { name: "بستن" }).first().click();
 
   // حذف
   await visible(page, sku).click();
@@ -205,7 +225,7 @@ const contentCheck: Check = async (page, width) => {
   await page.getByRole("button", { name: "افزودن مطلب" }).click();
   await dialog.getByLabel("عنوان", { exact: true }).fill(title);
   await dialog.getByLabel("متن", { exact: true }).fill("متن آزمایشی مطلب");
-  await dialog.locator('input[type="file"]').setInputFiles(FIXTURE_PNG);
+  await dialog.locator('input[type="file"][accept^="image"]').setInputFiles(FIXTURE_PNG);
   await dialog.locator(".adm-image img").first().waitFor({ timeout: 15_000 });
   assert.equal(await dialog.getByRole("switch", { name: "منتشر شود" }).getAttribute("aria-checked"), "false", `${label}: new post starts as draft`);
   await expectNoHorizontalScroll(page, `${label} post form`);

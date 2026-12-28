@@ -1,5 +1,5 @@
 import { actorOf, adminRead, adminWrite, readJson } from "@/lib/admin/http";
-import { editProduct, getProduct, removeProduct, type EditResult } from "@/lib/admin/products";
+import { editProduct, getProduct, productLinks, removeProduct, type EditResult } from "@/lib/admin/products";
 import { hideCost } from "@/lib/product-shape";
 import { canSeeCost } from "@/lib/roles";
 
@@ -10,7 +10,8 @@ type Ctx = { params: { id: string } };
 export async function GET(_req: Request, { params }: Ctx) {
   return adminRead("products", async (u) => {
     const product = await getProduct(params.id);
-    return { product: canSeeCost(u.role) ? product : hideCost(product) };
+    const links = await productLinks([...product.alternatives, ...product.complements]);
+    return { product: canSeeCost(u.role) ? product : hideCost(product), links };
   });
 }
 

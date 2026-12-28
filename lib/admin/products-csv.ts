@@ -7,6 +7,7 @@ import { MACHINE_TYPES, MACHINE_TYPE_LABEL, type MachineType, type Product as Pr
 import { Brand } from "@/models/Brand";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
+import { MachineBrand } from "@/models/MachineBrand";
 import { Product } from "@/models/Product";
 import { clean, nextSort, ready } from "./common";
 import { sanitizeProduct, type ProductFields, type ProductLookup } from "./products";
@@ -49,13 +50,15 @@ const unsafeCell = (v: string) => (v.startsWith("'") && FORMULA_START.test(v.sli
 
 export async function exportProductsCsv(): Promise<string> {
   await ready();
-  const [products, machines, brands] = await Promise.all([
+  const [products, machines, brands, machineBrands] = await Promise.all([
     Product.find().sort({ sort: 1, createdAt: 1 }).lean(),
     Machine.find().lean(),
     Brand.find().lean(),
+    MachineBrand.find().lean(),
   ]);
   const brandName = new Map(brands.map((b) => [b.id, b.name]));
-  const machineName = new Map(machines.map((m) => [m.id, `${brandName.get(m.brand) || m.brand} ${m.model}`]));
+  const machineBrandName = new Map(machineBrands.map((b) => [b.id, b.name]));
+  const machineName = new Map(machines.map((m) => [m.id, `${machineBrandName.get(m.brand) || m.brand} ${m.model}`]));
   const rows = products.map((p) => [
     p.sku,
     p.name,
@@ -126,10 +129,11 @@ export async function importProductsCsv(text: string): Promise<CsvImportResult> 
     brandBy.set(norm(b.name), b.id);
   });
   const brandNameById = new Map(brands.map((b) => [b.id, b.name]));
+  const machineBrandNameById = new Map((await MachineBrand.find().lean()).map((b) => [b.id, b.name]));
   const machineBy = new Map<string, string>();
   machines.forEach((m) => {
     machineBy.set(norm(m.id), m.id);
-    machineBy.set(norm(`${brandNameById.get(m.brand) || m.brand} ${m.model}`), m.id);
+    machineBy.set(norm(`${machineBrandNameById.get(m.brand) || m.brand} ${m.model}`), m.id);
   });
   const machineIds = new Set(machines.map((m) => m.id));
   const typeBy = new Map<string, MachineType>();

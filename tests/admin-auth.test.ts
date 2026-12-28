@@ -73,7 +73,7 @@ test("admin state counts and sections follow the role", async () => {
   assert.equal(s.counts.products, 4);
   assert.equal(s.counts.categories, 7);
   assert.equal(s.counts.brands, 10);
-  assert.equal(s.counts.machines, 0);
+  assert.equal(s.counts.machines, 1, "the JACK A5-AMH pilot");
   assert.equal(s.counts.customers, null);
   assert.equal(s.me.role, "content");
   assert.ok(!s.sections.includes("orders"));

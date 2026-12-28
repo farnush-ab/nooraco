@@ -38,9 +38,16 @@ export interface Brand {
   sort: number;
 }
 
+/** برند چرخ (مثلاً JACK، JUKI) — جدا از برند قطعه؛ برند قطعه لزوماً برند چرخ نیست (سند ۳.۰، بخش ۴) */
+export interface MachineBrand {
+  id: string;
+  name: string;
+  sort: number;
+}
+
 export interface Machine {
   id: string;
-  /** id برند */
+  /** id برند چرخ (MachineBrand) */
   brand: string;
   /** کد مدل، مثلاً DDL-8700 */
   model: string;
