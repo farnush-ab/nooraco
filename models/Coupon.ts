@@ -15,6 +15,9 @@ export interface CouponDoc {
   note: string;
   /** کد شخصی: فقط همین شماره */
   phone: string;
+  /** محدود به این محصولات/دسته‌ها؛ هر دو خالی = همه‌ی کالاها */
+  products: string[];
+  categories: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +34,8 @@ const CouponSchema = new Schema<CouponDoc>(
     maxUses: { type: Number, default: 0 },
     note: { type: String, default: "" },
     phone: { type: String, default: "", index: true },
+    products: { type: [String], default: [] },
+    categories: { type: [String], default: [] },
   },
   { timestamps: true }
 );

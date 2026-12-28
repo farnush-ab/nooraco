@@ -2,7 +2,7 @@
 import { AdminError } from "@/lib/admin-error";
 import { getStoreSettings, invalidateStoreCache } from "@/lib/catalog-server";
 import { normalizePhone, toEnDigits } from "@/lib/phone";
-import type { BrandInfo, StoreFeatures } from "@/lib/store-settings";
+import type { BrandInfo, StoreFeatures, TaxSettings, WholesaleRules } from "@/lib/store-settings";
 import type { OtpLimits } from "@/lib/otp-config";
 import { OtpLog, type OtpLogResult } from "@/models/OtpLog";
 import { Settings } from "@/models/Settings";
@@ -39,11 +39,50 @@ export async function saveBrand(raw: unknown): Promise<BrandInfo> {
     changes.instagram = ig && !ig.startsWith("@") ? `@${ig}` : ig;
   }
   if (has("minOrder")) changes.minOrder = money(input.minOrder, "حداقل مبلغ سفارش") ?? 0;
+  if (has("whatsapp")) {
+    const raw = toEnDigits(String(input.whatsapp ?? "")).replace(/[\s+-]/g, "");
+    if (raw) {
+      const local = normalizePhone(raw.startsWith("98") ? `0${raw.slice(2)}` : raw);
+      if (!local) throw new AdminError("شماره‌ی واتساپ باید موبایل ایران باشد (مثل ۰۹۱۲…)", 400);
+      changes.whatsapp = local;
+    } else changes.whatsapp = "";
+  }
 
   const set = Object.fromEntries(Object.entries(changes).map(([k, v]) => [`brand.${k}`, v]));
   if (Object.keys(set).length) await Settings.updateOne({ key: "store" }, { $set: set });
   invalidateStoreCache();
   return (await getStoreSettings()).brand;
+}
+
+export async function saveTax(raw: unknown): Promise<TaxSettings> {
+  await ready();
+  const input = asInput(raw);
+  const current = (await getStoreSettings()).tax;
+  const next: TaxSettings = { ...current };
+  if (typeof input.enabled === "boolean") next.enabled = input.enabled;
+  if ("percent" in input) {
+    const n = Number(toEnDigits(String(input.percent ?? "")).replace("٫", "."));
+    if (!Number.isFinite(n) || n < 0 || n > 30 || Math.round(n * 100) !== n * 100) throw new AdminError("درصد مالیات باید عددی از ۰ تا ۳۰ باشد", 400);
+    next.percent = n;
+  }
+  if ("label" in input) next.label = text(input.label, 40, "عنوان مالیات", true);
+  await setPath("tax", next);
+  return next;
+}
+
+export async function saveWholesaleRules(raw: unknown): Promise<WholesaleRules> {
+  await ready();
+  const input = asInput(raw);
+  const current = (await getStoreSettings()).wholesale;
+  const next: WholesaleRules = { ...current };
+  if ("minOrders" in input) {
+    const n = Number(toEnDigits(String(input.minOrders ?? "0")) || 0);
+    if (!Number.isInteger(n) || n < 0 || n > 1000) throw new AdminError("تعداد سفارش باید عددی از ۰ تا ۱۰۰۰ باشد", 400);
+    next.minOrders = n;
+  }
+  if ("minSpend" in input) next.minSpend = money(input.minSpend, "مبلغ خرید") ?? 0;
+  await setPath("wholesale", next);
+  return next;
 }
 
 export async function saveFeatures(raw: unknown): Promise<StoreFeatures> {

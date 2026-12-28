@@ -12,6 +12,23 @@ export interface BrandInfo {
   instagram: string;
   /** حداقل مبلغ سفارش (تومان)؛ ۰ = بدون حداقل */
   minOrder: number;
+  /** شماره‌ی واتساپ پشتیبانی (۰۹… یا ۹۸…)؛ «» = دکمه‌ی واتساپ نشان داده نمی‌شود */
+  whatsapp: string;
+}
+
+/** مالیات بر ارزش افزوده (سند ۳.۰، بخش ۱۱) — تا تأیید واحد مالی خاموش */
+export interface TaxSettings {
+  enabled: boolean;
+  /** درصد روی کالا پس از تخفیف (هزینه‌ی ارسال مشمول نیست) */
+  percent: number;
+  /** عنوان سطر در سبد و فاکتور */
+  label: string;
+}
+
+/** معیار پیشنهاد حساب عمده (سند ۳.۰، بخش ۵). فعال‌سازی همیشه با تأیید مدیر است. ۰ = این معیار خاموش */
+export interface WholesaleRules {
+  minOrders: number;
+  minSpend: number;
 }
 
 export interface StoreFeatures {
@@ -35,6 +52,8 @@ export interface StoreSettings {
   content: SiteContentSettings;
   shipping: ShippingSettings;
   wallet: WalletSettings;
+  tax: TaxSettings;
+  wholesale: WholesaleRules;
   blockedPhones: string[];
 }
 
@@ -47,6 +66,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     email: "hello@nooraco.ir",
     instagram: "@nooraco.ir",
     minOrder: 0,
+    whatsapp: "",
   },
   otp: { ...OTP_DEFAULTS },
   features: { maintenance: false, onlinePay: false, vpnNotice: false },
@@ -61,5 +81,10 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   },
   shipping: DEFAULT_SHIPPING,
   wallet: DEFAULT_WALLET_SETTINGS,
+  tax: { enabled: false, percent: 10, label: "مالیات بر ارزش افزوده" },
+  wholesale: { minOrders: 0, minSpend: 0 },
   blockedPhones: [],
 };
+
+/** درصد مالیاتی که الان اعمال می‌شود */
+export const activeTaxPercent = (s: Pick<StoreSettings, "tax">) => (s.tax.enabled ? s.tax.percent : 0);

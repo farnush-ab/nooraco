@@ -12,15 +12,23 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   cancelled: "لغو شد",
 };
 
-/** انتقال‌های مجاز؛ هیچ انتقال دیگری پذیرفته نمی‌شود. */
+/**
+ * انتقال‌های مجاز؛ هیچ انتقال دیگری پذیرفته نمی‌شود.
+ * سند ۳.۰: جریان اصلی «در انتظار ← تأیید ← ارسال». «بسته‌بندی» دیگر مرحله‌ی جدا نیست (سفارش‌های قدیمیِ
+ * در این وضعیت هنوز می‌توانند ارسال یا لغو شوند)؛ «تحویل» و «لغو» در بایگانی می‌مانند و هیچ سابقه‌ای پاک نمی‌شود.
+ */
 export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
   pending: ["confirmed", "cancelled"],
-  confirmed: ["packing", "cancelled"],
+  confirmed: ["shipped", "cancelled"],
   packing: ["shipped", "cancelled"],
   shipped: ["delivered", "cancelled"],
   delivered: [],
   cancelled: [],
 };
+
+/** نمای اصلی سفارش‌ها (سفارش‌های جاری) و بایگانی */
+export const ACTIVE_STATUSES: OrderStatus[] = ["pending", "confirmed", "packing", "shipped"];
+export const ARCHIVE_STATUSES: OrderStatus[] = ["delivered", "cancelled"];
 
 export function canMoveTo(from: OrderStatus, to: OrderStatus): boolean {
   return (NEXT_STATUS[from] || []).includes(to);
@@ -70,6 +78,11 @@ export interface OrderItem {
   qty: number;
   unitPrice: number;
   lineTotal: number;
+  /** قیمت عادی هنگام سفارش (برای نشان‌دادن صرفه‌ی عمده) */
+  retailPrice?: number;
+  priceKind?: "retail" | "wholesale" | "tier";
+  /** بهای تمام‌شده هنگام سفارش؛ null = ثبت نشده (از سود حذف می‌شود) — فقط پنل */
+  unitCost?: number | null;
 }
 
 export interface OrderDiscount {
@@ -103,7 +116,10 @@ export interface PublicOrder {
   discount: OrderDiscount | null;
   shippingMethod: OrderShipping;
   shippingFee: number;
-  /** کالاها منهای تخفیف به‌علاوه‌ی هزینه‌ی ارسال */
+  /** مالیات؛ ۰ وقتی خاموش است */
+  tax: number;
+  taxPercent: number;
+  /** کالاها منهای تخفیف به‌علاوه‌ی مالیات و هزینه‌ی ارسال */
   total: number;
   /** سهمی که از کیف پول کسر شد */
   walletUsed: number;

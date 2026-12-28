@@ -12,7 +12,9 @@ export interface StockLine {
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 /** کم‌کردن امن رزرو (هرگز زیر صفر نمی‌رود) */
-const releaseExpr = (qty: number) => ({ $max: [0, { $subtract: [{ $ifNull: ["$reserved", 0] }, qty] }] });
+const releaseExpr = (qty: number) => ({
+  $max: [0, { $subtract: [{ $ifNull: ["$reserved", 0] }, qty] }],
+});
 
 /** خطوط یکسان یک محصول جمع می‌شوند */
 function merge(lines: StockLine[]): StockLine[] {
@@ -29,7 +31,13 @@ export async function reserveStock(lines: StockLine[]): Promise<StockLine[]> {
   const done: StockLine[] = [];
   for (const l of merge(lines)) {
     const res = await Product.updateOne(
-      { id: l.productId, stock: { $ne: null }, $expr: { $gte: [{ $subtract: ["$stock", { $ifNull: ["$reserved", 0] }] }, l.qty] } },
+      {
+        id: l.productId,
+        stock: { $ne: null },
+        $expr: {
+          $gte: [{ $subtract: ["$stock", { $ifNull: ["$reserved", 0] }] }, l.qty],
+        },
+      },
       { $inc: { reserved: l.qty } }
     );
     if (res.modifiedCount === 1) {
@@ -47,15 +55,22 @@ export async function reserveStock(lines: StockLine[]): Promise<StockLine[]> {
 
 export async function releaseStock(lines: StockLine[]): Promise<void> {
   for (const l of merge(lines)) {
-    await Product.updateOne({ id: l.productId, stock: { $ne: null } }, [{ $set: { reserved: releaseExpr(l.qty) } }]);
+    await Product.updateOne({ id: l.productId, stock: { $ne: null } }, [{ $set: { reserved: releaseExpr(l.qty) } }], { updatePipeline: true });
   }
 }
 
 async function move(productId: string, type: StockMoveType, delta: number, by: string, note: string, ref: string, alsoRelease = 0) {
   const before = await Product.findOneAndUpdate(
     { id: productId, stock: { $ne: null } },
-    [{ $set: { stock: { $add: ["$stock", delta] }, ...(alsoRelease ? { reserved: releaseExpr(alsoRelease) } : {}) } }],
-    { returnDocument: "before" }
+    [
+      {
+        $set: {
+          stock: { $add: ["$stock", delta] },
+          ...(alsoRelease ? { reserved: releaseExpr(alsoRelease) } : {}),
+        },
+      },
+    ],
+    { returnDocument: "before", updatePipeline: true }
   ).lean();
   if (!before || before.stock === null || before.stock === undefined) return;
   await StockMove.create({

@@ -26,7 +26,7 @@ test("31 provinces, official names", () => {
 test("status transitions follow the table, nothing else", () => {
   const allowed: Record<OrderStatus, OrderStatus[]> = {
     pending: ["confirmed", "cancelled"],
-    confirmed: ["packing", "cancelled"],
+    confirmed: ["shipped", "cancelled"],
     packing: ["shipped", "cancelled"],
     shipped: ["delivered", "cancelled"],
     delivered: [],

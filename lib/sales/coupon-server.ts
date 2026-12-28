@@ -35,6 +35,8 @@ export function toCouponRecord(doc: CouponDoc): CouponRecord {
     usageCount: doc.usageCount || 0,
     note: doc.note || "",
     phone: doc.phone || "",
+    products: doc.products || [],
+    categories: doc.categories || [],
     createdAt: (doc.createdAt || new Date()).toISOString(),
   };
 }
@@ -72,7 +74,8 @@ export function parseCouponInput(raw: unknown) {
     if (!phone) throw bad("برای کد شخصی شماره موبایل مشتری لازم است");
   }
   const note = String(body.note ?? "").trim().slice(0, 200);
-  return { code, percent, kind, expiresAt, minOrders, maxUses, phone, active: body.active !== false, note };
+  const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, 100);
+  return { code, percent, kind, expiresAt, minOrders, maxUses, phone, active: body.active !== false, note, products: ids(body.products), categories: ids(body.categories) };
 }
 
 export async function listAllCoupons(): Promise<CouponRecord[]> {
@@ -81,9 +84,18 @@ export async function listAllCoupons(): Promise<CouponRecord[]> {
   return docs.map(toCouponRecord);
 }
 
+/** محصول و دسته‌ای که به کد وصل می‌شود باید وجود داشته باشد */
+async function checkScope(data: { products: string[]; categories: string[] }) {
+  const { Product } = await import("@/models/Product");
+  const { Category } = await import("@/models/Category");
+  if (data.products.length && (await Product.countDocuments({ id: { $in: data.products } })) !== data.products.length) throw bad("یکی از محصولات انتخاب‌شده پیدا نشد");
+  if (data.categories.length && (await Category.countDocuments({ id: { $in: data.categories } })) !== data.categories.length) throw bad("یکی از دسته‌های انتخاب‌شده پیدا نشد");
+}
+
 export async function createCoupon(raw: unknown): Promise<CouponRecord> {
   await dbConnect();
   const data = parseCouponInput(raw);
+  await checkScope(data);
   try {
     return toCouponRecord(await Coupon.create(data));
   } catch (err) {
@@ -102,6 +114,7 @@ export async function updateCoupon(rawCode: string, raw: unknown): Promise<Coupo
   const data = parseCouponInput({ ...cur, expiresAt: cur.expiresAt ? cur.expiresAt.slice(0, 10) : "", ...asInput(raw), code });
   /* تاریخ دست‌نخورده نباید با گرد شدن به پایان روز عوض شود */
   if (!("expiresAt" in asInput(raw))) data.expiresAt = doc.expiresAt;
+  await checkScope(data);
   const updated = await Coupon.findOneAndUpdate({ code }, { $set: data }, { returnDocument: "after" });
   return toCouponRecord(updated!);
 }
@@ -143,6 +156,7 @@ const toOffer = (c: CouponDoc, check: { eligible: boolean; reason?: string }): C
   expiresAt: c.expiresAt ? c.expiresAt.toISOString() : null,
   eligible: check.eligible,
   ...(check.reason ? { reason: check.reason } : {}),
+  ...((c.products?.length || 0) + (c.categories?.length || 0) > 0 ? { scoped: true } : {}),
 });
 
 /** کدهایی که به مشتری پیشنهاد می‌شود: عمومی برای همه؛ شخصی و ثابت فقط اگر واجد شرایط است */
@@ -176,7 +190,8 @@ export async function previewCoupon(rawCode: unknown, ctx: Ctx): Promise<CouponO
 
 export async function validateCouponForOrder(rawCode: unknown, ctx: { phone: string; userId?: string | null }) {
   const offer = await previewCoupon(rawCode, ctx);
-  return { code: offer.code, percent: offer.percent };
+  const doc = await Coupon.findOne({ code: offer.code }).select("products categories").lean();
+  return { code: offer.code, percent: offer.percent, products: doc?.products || [], categories: doc?.categories || [] };
 }
 
 /** مصرف کد برای یک سفارش — اتمی: سقف کل با شرط روی usageCount، هر شماره با ایندکس یکتا */

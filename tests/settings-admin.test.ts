@@ -106,3 +106,20 @@ test("two brand edits of different fields at the same moment both survive", asyn
   assert.equal(b.email, "both@nooraco.ir");
   assert.equal(b.phone, "021 5555 6666");
 });
+
+test("tax and wholesale rules are saved and validated (Mixed fields survive strict mode)", async () => {
+  const S = await import("../lib/admin/settings");
+  const { getStoreSettings, invalidateStoreCache } = await import("../lib/catalog-server");
+  await S.saveTax({ enabled: true, percent: "۹" });
+  invalidateStoreCache();
+  assert.deepEqual((await getStoreSettings()).tax, { enabled: true, percent: 9, label: "مالیات بر ارزش افزوده" });
+  await assert.rejects(S.saveTax({ percent: 50 }), /۰ تا ۳۰/);
+  await S.saveTax({ enabled: false });
+  await S.saveWholesaleRules({ minOrders: "3", minSpend: "۵۰۰۰۰۰۰" });
+  invalidateStoreCache();
+  assert.deepEqual((await getStoreSettings()).wholesale, { minOrders: 3, minSpend: 5_000_000 });
+  await S.saveBrand({ whatsapp: "+98 912 345 6789" });
+  invalidateStoreCache();
+  assert.equal((await getStoreSettings()).brand.whatsapp, "09123456789");
+  await assert.rejects(S.saveBrand({ whatsapp: "12345" }), /واتساپ/);
+});

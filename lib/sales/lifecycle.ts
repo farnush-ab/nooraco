@@ -12,6 +12,7 @@ import { releaseCouponForOrder } from "./coupon-server";
 import { canMoveTo, isOrderStatus, ORDER_STATUS_LABEL, type OrderStatus, type PublicOrder } from "./order-types";
 import { orderLink, refundCancelledOrderToWallet, toPublicOrder } from "./orders";
 import { creditWallet } from "./wallet-server";
+import { deductStock, releaseStock, returnStock } from "@/lib/stock";
 
 type OrderDocument = OrderDoc & { _id: Types.ObjectId };
 export interface Actor {
@@ -67,6 +68,56 @@ export async function grantCashback(orderNo: string): Promise<number> {
   return amount;
 }
 
+/** لغو: رزرو آزاد می‌شود؛ اگر کالا ارسال شده بود به انبار برمی‌گردد. دوبار صدا زدن بی‌اثر است. */
+export async function putBackStock(doc: OrderDocument, actor: string): Promise<void> {
+  const lines = doc.reservedStock || [];
+  if (!lines.length) return;
+  const claimed = await Order.updateOne({ _id: doc._id, "reservedStock.0": { $exists: true } }, { $set: { reservedStock: [] } });
+  if (!claimed.modifiedCount) return;
+  if (doc.stockDeducted) await returnStock(lines, actor, doc.orderNo);
+  else await releaseStock(lines);
+}
+
+/** پرداخت آنلاینی که این مدت انجام نشده، موجودی را بیش از این نگه نمی‌دارد */
+export const STALE_RESERVATION_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * سفارش آنلاینِ پرداخت‌نشده‌ی قدیمی: رزرو آزاد می‌شود تا کالا برای بقیه قابل فروش شود (خود سفارش لغو نمی‌شود؛
+ * اگر بعداً پرداخت شد، رزرو دوباره تلاش می‌شود). از فهرست سفارش‌های پنل و کار روزانه صدا زده می‌شود.
+ */
+export async function releaseStaleReservations(now = new Date()): Promise<number> {
+  await dbConnect();
+  const stale = await Order.find({
+    status: "pending",
+    paymentMethod: "online",
+    paymentStatus: { $ne: "paid" },
+    stockDeducted: { $ne: true },
+    "reservedStock.0": { $exists: true },
+    createdAt: { $lt: new Date(now.getTime() - STALE_RESERVATION_MS) },
+  }).limit(200);
+  let n = 0;
+  for (const doc of stale) {
+    const claimed = await Order.updateOne({ _id: doc._id, "reservedStock.0": { $exists: true }, paymentStatus: { $ne: "paid" } }, { $set: { reservedStock: [] } });
+    if (claimed.modifiedCount) {
+      await releaseStock(doc.reservedStock);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** پرداختِ دیرهنگامِ سفارشی که رزروش آزاد شده بود: دوباره رزرو (اگر جا نشد، سفارش می‌ماند و پنل کمبود را نشان می‌دهد) */
+export async function reReserveAfterPayment(doc: OrderDocument): Promise<void> {
+  if (doc.status === "cancelled" || doc.stockDeducted || (doc.reservedStock || []).length) return;
+  const { reserveStock } = await import("@/lib/stock");
+  try {
+    const lines = await reserveStock(doc.items.map((it) => ({ productId: it.productId, qty: it.qty })));
+    if (lines.length) await Order.updateOne({ _id: doc._id }, { $set: { reservedStock: lines } });
+  } catch {
+    /* موجودی کافی نیست؛ کارمند هنگام تأیید می‌بیند */
+  }
+}
+
 export async function advanceOrder(
   orderNo: string,
   to: OrderStatus,
@@ -99,6 +150,11 @@ export async function advanceOrder(
   );
   if (!updated) throw bad("وضعیت سفارش همین الان عوض شد؛ صفحه را تازه کنید", 409);
 
+  /* ارسال = کالا از انبار بیرون رفت: رزرو به کسر قطعی تبدیل می‌شود (یک‌بار) */
+  if (to === "shipped" && (updated.reservedStock || []).length) {
+    const claimed = await Order.updateOne({ _id: updated._id, stockDeducted: { $ne: true } }, { $set: { stockDeducted: true } });
+    if (claimed.modifiedCount) await deductStock(updated.reservedStock, by(actor), updated.orderNo);
+  }
   if (to === "delivered") await grantCashback(updated.orderNo);
   const pattern = STATUS_SMS[to];
   if (pattern) {
@@ -143,6 +199,7 @@ export async function adminCancelOrder(orderNo: string, actor: Actor, opts: { re
     throw bad("این سفارش دیگر قابل لغو نیست");
   }
   await releaseCouponForOrder(doc.orderNo);
+  await putBackStock(doc, by(actor));
   const refunded = await refundCancelledOrderToWallet(doc, { includePaid: opts.refundPaid === true, by: actor.phone });
   void notify("orderCancelled", doc.customer.phone, { orderNo: doc.orderNo, refund: refunded ? faMoney(refunded) : "—" });
   return toPublicOrder((await Order.findById(doc._id)) || doc);

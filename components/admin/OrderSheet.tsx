@@ -44,6 +44,17 @@ export function OrderSheet({
   const shipping = next === "shipped";
   const finished = o.status === "delivered" || o.status === "cancelled";
   const paidOutside = o.paymentStatus === "paid" && o.paymentMethod !== "wallet";
+  /* سود ناخالص = فروش خالص کالاهای دارای بهای تمام‌شده − بهای آن‌ها (همان تعریف lib/admin/metrics) */
+  const costed = o.items.map((it, i) => ({ it, cost: o.itemCosts?.[i] ?? null })).filter((x) => x.cost !== null);
+  const profit = costed.length
+    ? Math.round(
+        costed.reduce((s, { it, cost }) => {
+          const share = o.subtotal ? it.lineTotal / o.subtotal : 0;
+          return s + it.lineTotal - share * (o.discount?.amount || 0) - (cost as number) * it.qty;
+        }, 0)
+      )
+    : null;
+  const nextLabel = next === "confirmed" ? "تأیید سفارش" : next === "shipped" ? "ثبت ارسال" : next === "delivered" ? "ثبت تحویل" : "";
 
   const copyAddress = async () => {
     if (!o.address) return;
@@ -79,13 +90,13 @@ export function OrderSheet({
               ) : null}
               {next && !needsPayment ? (
                 <Button
-                  variant="primary"
+                  variant={next === "delivered" ? "secondary" : "primary"}
                   disabled={busy}
                   onClick={() =>
                     void onAction({ action: "advance", trackingCode: tracking, carrier }, `سفارش «${ORDER_STATUS_LABEL[next]}» شد`)
                   }
                 >
-                  {ORDER_STATUS_LABEL[next]}
+                  {nextLabel}
                 </Button>
               ) : null}
             </>
@@ -174,6 +185,7 @@ export function OrderSheet({
                 </span>
                 <span className="adm-lines-qty">
                   {fa(it.qty)} {it.unitLabel} × {fa(it.unitPrice)}
+                  {it.priceKind === "wholesale" ? " (عمده)" : it.priceKind === "tier" ? " (پلکانی)" : ""}
                 </span>
                 <strong>{fa(it.lineTotal)}</strong>
               </li>
@@ -188,6 +200,12 @@ export function OrderSheet({
               <div>
                 <dt>{o.discount.kind === "wholesale" ? `تخفیف عمده ${fa(o.discount.percent)}٪` : `کد ${o.discount.code} (${fa(o.discount.percent)}٪)`}</dt>
                 <dd>−{toman(o.discount.amount)}</dd>
+              </div>
+            ) : null}
+            {o.tax ? (
+              <div>
+                <dt>مالیات ({fa(o.taxPercent)}٪)</dt>
+                <dd>{toman(o.tax)}</dd>
               </div>
             ) : null}
             <div>
@@ -208,6 +226,12 @@ export function OrderSheet({
               <div className="total">
                 <dt>باقی‌مانده</dt>
                 <dd>{toman(o.due)}</dd>
+              </div>
+            ) : null}
+            {profit !== null ? (
+              <div>
+                <dt>سود ناخالص (کالاهای دارای بهای تمام‌شده)</dt>
+                <dd>{toman(profit)}</dd>
               </div>
             ) : null}
           </dl>

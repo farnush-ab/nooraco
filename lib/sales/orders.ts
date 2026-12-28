@@ -13,17 +13,13 @@ import { normalizeFaText } from "@/lib/text";
 import { Counter } from "@/models/Counter";
 import { Order, type OrderDoc } from "@/models/Order";
 import { Product } from "@/models/Product";
+import { Category } from "@/models/Category";
 import { User, type SavedAddress } from "@/models/User";
+import { activeTaxPercent } from "@/lib/store-settings";
+import { releaseStock, reserveStock } from "@/lib/stock";
 import { parseAddress } from "./address";
 import { recordCouponRedemption, releaseCouponForOrder, validateCouponForOrder } from "./coupon-server";
-import {
-  ORDER_STATUS_LABEL,
-  isPayMethod,
-  orderDue,
-  type OrderAddress,
-  type PayMethod,
-  type PublicOrder,
-} from "./order-types";
+import { ORDER_STATUS_LABEL, isPayMethod, orderDue, type OrderAddress, type PayMethod, type PublicOrder } from "./order-types";
 import { priceCart, type CartLine, type PricingProduct } from "./pricing";
 import { resolveShipping } from "./shipping";
 import { walletShare } from "./wallet";
@@ -79,11 +75,19 @@ export function toPublicOrder(doc: OrderDocument, opts?: { token?: boolean }): P
       qty: it.qty,
       unitPrice: it.unitPrice,
       lineTotal: it.lineTotal,
+      ...(it.retailPrice ? { retailPrice: it.retailPrice } : {}),
+      priceKind: it.priceKind || "retail",
     })),
     subtotal: doc.subtotal,
     discount: doc.discount ? { ...doc.discount } : null,
-    shippingMethod: { id: doc.shippingMethod.id, label: doc.shippingMethod.label, eta: doc.shippingMethod.eta },
+    shippingMethod: {
+      id: doc.shippingMethod.id,
+      label: doc.shippingMethod.label,
+      eta: doc.shippingMethod.eta,
+    },
     shippingFee: doc.shippingFee,
+    tax: doc.tax || 0,
+    taxPercent: doc.taxPercent || 0,
     total: doc.total,
     walletUsed,
     due: orderDue({ total: doc.total, walletUsed }),
@@ -94,7 +98,11 @@ export function toPublicOrder(doc: OrderDocument, opts?: { token?: boolean }): P
     notes: doc.notes || "",
     createdAt: (doc.createdAt || new Date()).toISOString(),
     /* نام/شماره‌ی کارمند به مشتری (و دارنده‌ی لینک) نشان داده نمی‌شود؛ مقدار واقعی در دیتابیس می‌ماند */
-    statusHistory: (doc.statusHistory || []).map((h) => ({ status: h.status, at: new Date(h.at).toISOString(), by: h.by === "customer" ? "customer" : "shop" })),
+    statusHistory: (doc.statusHistory || []).map((h) => ({
+      status: h.status,
+      at: new Date(h.at).toISOString(),
+      by: h.by === "customer" ? "customer" : "shop",
+    })),
     ...(opts?.token ? { viewToken: doc.viewToken } : {}),
     payPending: isPayPending(doc),
     payRef: doc.payRef || "",
@@ -118,13 +126,25 @@ export function orderLink(orderNo: string, token: string): string {
 }
 
 async function ownerPhones(): Promise<string[]> {
-  const owners = await User.find({ role: "owner", staffActive: true, blocked: false }).select("phone").lean();
+  const owners = await User.find({
+    role: "owner",
+    staffActive: true,
+    blocked: false,
+  })
+    .select("phone")
+    .lean();
   return owners.map((o) => o.phone);
 }
 
 export async function loadProducts(lines: CartLine[]): Promise<Map<string, PricingProduct>> {
   const ids = Array.from(new Set((Array.isArray(lines) ? lines : []).map((l) => String(l?.productId ?? ""))));
   const docs = await Product.find({ id: { $in: ids } }).lean();
+  const cats = await Category.find({
+    id: { $in: [...new Set(docs.map((d) => d.category))] },
+  })
+    .select("id parent")
+    .lean();
+  const parentOf = new Map(cats.map((c) => [c.id, c.parent || ""]));
   return new Map(
     docs.map((p) => [
       p.id,
@@ -135,7 +155,22 @@ export async function loadProducts(lines: CartLine[]): Promise<Map<string, Prici
         unitLabel: p.unitLabel || "",
         price: p.price ?? null,
         available: p.available !== false,
-        variants: (p.variants || []).map((v) => ({ id: v.id, sku: v.sku || "", label: v.label, price: v.price ?? null, available: v.available !== false })),
+        variants: (p.variants || []).map((v) => ({
+          id: v.id,
+          sku: v.sku || "",
+          label: v.label,
+          price: v.price ?? null,
+          available: v.available !== false,
+        })),
+        categories: [p.category, parentOf.get(p.category) || ""].filter(Boolean),
+        wholesalePrice: p.wholesalePrice ?? null,
+        wholesaleMinQty: p.wholesaleMinQty || 0,
+        tiers: (p.tiers || []).map((t) => ({
+          minQty: t.minQty,
+          price: t.price,
+        })),
+        sellable: p.stock === null || p.stock === undefined ? null : Math.max(0, p.stock - (p.reserved || 0)),
+        costPrice: p.costPrice ?? null,
       },
     ])
   );
@@ -172,20 +207,30 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
   if (useWallet && !settings.wallet.enabled) throw bad("کیف پول فعلاً غیرفعال است");
 
   const couponCode = typeof input.couponCode === "string" ? input.couponCode.trim() : "";
-  const coupon = couponCode ? await validateCouponForOrder(couponCode, { phone: me.phone, userId: user.id }) : null;
+  const coupon = couponCode
+    ? await validateCouponForOrder(couponCode, {
+        phone: me.phone,
+        userId: user.id,
+      })
+    : null;
   const notes = normalizeFaText(typeof input.notes === "string" ? input.notes : "").slice(0, MAX_NOTES);
 
   const priced = priceCart({
     lines: input.lines,
     products: await loadProducts(input.lines),
     wholesalePercent: me.customerType === "wholesale" ? me.wholesalePercent || 0 : 0,
+    wholesale: me.customerType === "wholesale",
+    taxPercent: activeTaxPercent(settings),
     coupon,
     shippingFee: shipping.fee,
     freeShippingOver: settings.shipping.freeShippingOver,
     minOrder: settings.brand.minOrder,
   });
 
-  const recent = await Order.countDocuments({ "customer.phone": me.phone, createdAt: { $gte: new Date(Date.now() - 3_600_000) } });
+  const recent = await Order.countDocuments({
+    "customer.phone": me.phone,
+    createdAt: { $gte: new Date(Date.now() - 3_600_000) },
+  });
   if (recent >= MAX_ORDERS_PER_HOUR) throw bad("تعداد سفارش‌های این شماره در یک ساعت گذشته زیاد است؛ کمی بعد تلاش کنید", 429);
 
   /* سهم کیف پول تا سقف مبلغ؛ اگر همه را بپوشاند سفارش همین حالا با کیف پول پرداخت‌شده است */
@@ -201,32 +246,55 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
     else if (input.pay === "wallet") throw bad("موجودی کیف پول برای کل سفارش کافی نیست؛ روش پرداخت دیگری هم انتخاب کنید");
   }
 
+  /* موجودی همین‌جا رزرو می‌شود (اتمی)؛ اگر قدم بعدی شکست خورد آزاد می‌شود */
+  const reservedStock = await reserveStock(priced.items.map((it) => ({ productId: it.productId, qty: it.qty })));
   const now = new Date();
-  const order = await Order.create({
-    orderNo: await nextOrderNo(),
-    viewToken: randomBytes(16).toString("hex"),
-    userId: me._id,
-    customer: { name: me.name || address?.recipientName || "", phone: me.phone },
-    address,
-    items: priced.items,
-    subtotal: priced.subtotal,
-    discount: priced.discount,
-    shippingMethod: { id: shipping.id, label: shipping.label, eta: shipping.eta },
-    shippingFee: priced.shippingFee,
-    total: priced.total,
-    notes,
-    paymentMethod,
-    paymentStatus: paymentMethod === "wallet" ? "paid" : "unpaid",
-    status: "pending",
-    statusHistory: [{ status: "pending", at: now, by: "customer" }],
-    walletUsed,
-  });
+  let order: Awaited<ReturnType<typeof Order.create>>[number] | undefined;
+  try {
+    order = await Order.create({
+      orderNo: await nextOrderNo(),
+      viewToken: randomBytes(16).toString("hex"),
+      userId: me._id,
+      customer: {
+        name: me.name || address?.recipientName || "",
+        phone: me.phone,
+      },
+      address,
+      items: priced.items,
+      subtotal: priced.subtotal,
+      discount: priced.discount,
+      shippingMethod: {
+        id: shipping.id,
+        label: shipping.label,
+        eta: shipping.eta,
+      },
+      shippingFee: priced.shippingFee,
+      tax: priced.tax,
+      taxPercent: priced.taxPercent,
+      total: priced.total,
+      reservedStock,
+      notes,
+      paymentMethod,
+      paymentStatus: paymentMethod === "wallet" ? "paid" : "unpaid",
+      status: "pending",
+      statusHistory: [{ status: "pending", at: now, by: "customer" }],
+      walletUsed,
+    });
+  } catch (err) {
+    await releaseStock(reservedStock);
+    throw err;
+  }
 
   if (coupon && priced.couponApplied) {
     try {
-      await recordCouponRedemption({ code: coupon.code, phone: me.phone, orderNo: order.orderNo });
+      await recordCouponRedemption({
+        code: coupon.code,
+        phone: me.phone,
+        orderNo: order.orderNo,
+      });
     } catch (err) {
       await Order.deleteOne({ _id: order._id });
+      await releaseStock(reservedStock);
       throw err;
     }
   }
@@ -246,6 +314,7 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
       /* موجودی در همین فاصله خرج شد (سفارش هم‌زمان) → این سفارش ثبت نشود */
       await Order.deleteOne({ _id: order._id });
       await releaseCouponForOrder(order.orderNo);
+      await releaseStock(reservedStock);
       throw err;
     }
   }
@@ -254,16 +323,35 @@ export async function createOrder(input: CreateOrderInput, user: OrderUser): Pro
     const same = (me.addresses || []).some((a) => a.address === address.address && a.postalCode === address.postalCode);
     if (!same) {
       await User.updateOne(
-        { _id: me._id, [`addresses.${MAX_SAVED_ADDRESSES - 1}`]: { $exists: false } },
-        { $push: { addresses: { id: randomBytes(4).toString("hex"), label: "", ...address } } }
+        {
+          _id: me._id,
+          [`addresses.${MAX_SAVED_ADDRESSES - 1}`]: { $exists: false },
+        },
+        {
+          $push: {
+            addresses: {
+              id: randomBytes(4).toString("hex"),
+              label: "",
+              ...address,
+            },
+          },
+        }
       );
     }
   }
 
   const pub = toPublicOrder(order, { token: true });
-  void notify("orderPlaced", me.phone, { orderNo: pub.orderNo, total: faMoney(pub.total), link: orderLink(pub.orderNo, order.viewToken) });
+  void notify("orderPlaced", me.phone, {
+    orderNo: pub.orderNo,
+    total: faMoney(pub.total),
+    link: orderLink(pub.orderNo, order.viewToken),
+  });
   for (const phone of await ownerPhones()) {
-    void notify("ownerNewOrder", phone, { orderNo: pub.orderNo, total: faMoney(pub.total), customer: pub.customer.name || pub.customer.phone });
+    void notify("ownerNewOrder", phone, {
+      orderNo: pub.orderNo,
+      total: faMoney(pub.total),
+      customer: pub.customer.name || pub.customer.phone,
+    });
   }
   return pub;
 }
@@ -288,7 +376,9 @@ export function canViewOrder(doc: OrderDoc, access: { user?: OrderUser | null; t
 export async function findOrderForViewer(orderNo: string, access: { user?: OrderUser | null; token?: string | null }): Promise<PublicOrder> {
   const doc = await findOrderDoc(orderNo);
   if (!doc || !canViewOrder(doc, access)) throw bad("سفارش پیدا نشد", 404);
-  return toPublicOrder(doc, { token: !!access.user && String(doc.userId) === access.user.id });
+  return toPublicOrder(doc, {
+    token: !!access.user && String(doc.userId) === access.user.id,
+  });
 }
 
 /* ---------- برگشت وجه سفارش لغوشده به کیف پول ---------- */
@@ -344,11 +434,19 @@ export async function cancelOrderByCustomer(orderNo: string, user: OrderUser): P
       status: "pending",
       $or: [{ paymentStatus: { $ne: "paid" } }, { paymentMethod: "wallet" }],
     },
-    { $set: { status: "cancelled" }, $push: { statusHistory: { status: "cancelled", at: new Date(), by: "customer" } } },
+    {
+      $set: { status: "cancelled" },
+      $push: {
+        statusHistory: { status: "cancelled", at: new Date(), by: "customer" },
+      },
+    },
     { returnDocument: "after" }
   );
   if (!doc) {
-    const cur = await Order.findOne({ orderNo: String(orderNo || ""), userId: user.id }).lean();
+    const cur = await Order.findOne({
+      orderNo: String(orderNo || ""),
+      userId: user.id,
+    }).lean();
     if (!cur) throw bad("سفارش پیدا نشد", 404);
     if (cur.status === "pending" && cur.paymentStatus === "paid") {
       throw bad("سفارش پرداخت‌شده را فقط پشتیبانی می‌تواند لغو کند؛ با ما تماس بگیرید");
@@ -356,7 +454,12 @@ export async function cancelOrderByCustomer(orderNo: string, user: OrderUser): P
     throw bad("این سفارش دیگر قابل لغو نیست");
   }
   await releaseCouponForOrder(doc.orderNo);
+  const { putBackStock } = await import("./lifecycle");
+  await putBackStock(doc, "customer");
   await refundCancelledOrderToWallet(doc, { includePaid: true });
-  void notify("orderCancelled", doc.customer.phone, { orderNo: doc.orderNo, refund: doc.walletUsed ? faMoney(doc.walletUsed) : "—" });
+  void notify("orderCancelled", doc.customer.phone, {
+    orderNo: doc.orderNo,
+    refund: doc.walletUsed ? faMoney(doc.walletUsed) : "—",
+  });
   return toPublicOrder((await Order.findById(doc._id)) || doc, { token: true });
 }

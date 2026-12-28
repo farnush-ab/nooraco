@@ -37,7 +37,7 @@ test("line totals and subtotal come from the server's prices", () => {
   const r = priceCart(base());
   assert.equal(r.subtotal, 240_000);
   assert.deepEqual(r.items, [
-    { productId: "belt", variantId: "", sku: "BLT-1", name: "تسمه", unitLabel: "عدد", qty: 2, unitPrice: 120_000, lineTotal: 240_000 },
+    { productId: "belt", variantId: "", sku: "BLT-1", name: "تسمه", unitLabel: "عدد", qty: 2, unitPrice: 120_000, lineTotal: 240_000, retailPrice: 120_000, priceKind: "retail", unitCost: null },
   ]);
   assert.equal(r.discount, null);
   assert.equal(r.shippingFee, 90_000);
@@ -112,6 +112,9 @@ test("variants: required, must exist, use their own price, sku and availability"
     qty: 3,
     unitPrice: 60_000,
     lineTotal: 180_000,
+    retailPrice: 60_000,
+    priceKind: "retail",
+    unitCost: null,
   });
   /* گونه‌ی بدون قیمت و کد، قیمت و کد محصول را می‌گیرد */
   const fallback = priceCart(base({ lines: [{ productId: "needle", variantId: "s100", qty: 1 }] }));
@@ -135,4 +138,84 @@ test("duplicate lines of the same product/variant are merged", () => {
   assert.equal(r.items[0].qty, 3);
   assert.equal(r.subtotal, 3 * 120_000 + 60_000);
   rejects(base({ lines: [{ productId: "belt", qty: 500 }, { productId: "belt", qty: 500 }] }), /تعداد/);
+});
+
+/* ── سند ۳.۰: قیمت عمده‌ی کالا، پلکانی، کد محدود، مالیات، موجودی ── */
+const bolt: PricingProduct = {
+  id: "bolt",
+  sku: "BLT-9",
+  name: "پیچ",
+  unitLabel: "عدد",
+  price: 10_000,
+  available: true,
+  variants: [],
+  categories: ["screws", "parts"],
+  wholesalePrice: 8_000,
+  wholesaleMinQty: 10,
+  tiers: [
+    { minQty: 50, price: 7_000 },
+    { minQty: 100, price: 6_000 },
+  ],
+  sellable: 120,
+  costPrice: 4_000,
+};
+const v3in = (over: Partial<PriceInput> = {}): PriceInput => ({
+  lines: [{ productId: "bolt", qty: 5 }],
+  products: new Map([["bolt", bolt]]),
+  wholesalePercent: 0,
+  coupon: null,
+  shippingFee: 0,
+  freeShippingOver: 0,
+  minOrder: 0,
+  ...over,
+});
+const v3 = (over: Partial<PriceInput> = {}) => priceCart(v3in(over));
+
+test("wholesale unit price needs a wholesale account and the minimum quantity; tiers pick the best step", () => {
+  assert.equal(v3({ lines: [{ productId: "bolt", qty: 20 }] }).items[0].unitPrice, 10_000, "retail customer pays retail");
+  const below = v3({ wholesale: true, lines: [{ productId: "bolt", qty: 5 }] });
+  assert.deepEqual([below.items[0].unitPrice, below.items[0].priceKind], [10_000, "retail"]);
+  const w = v3({ wholesale: true, lines: [{ productId: "bolt", qty: 10 }] });
+  assert.deepEqual([w.items[0].unitPrice, w.items[0].priceKind, w.items[0].retailPrice], [8_000, "wholesale", 10_000]);
+  assert.deepEqual([v3({ wholesale: true, lines: [{ productId: "bolt", qty: 60 }] }).items[0].unitPrice], [7_000]);
+  const t = v3({ wholesale: true, lines: [{ productId: "bolt", qty: 100 }] });
+  assert.deepEqual([t.items[0].unitPrice, t.items[0].priceKind, t.items[0].unitCost, t.subtotal], [6_000, "tier", 4_000, 600_000]);
+});
+
+test("a percent wholesale discount does not stack on a product's own wholesale price", () => {
+  const r = v3({ wholesale: true, wholesalePercent: 10, lines: [{ productId: "bolt", qty: 10 }] });
+  assert.equal(r.subtotal, 80_000);
+  assert.equal(r.discount, null);
+});
+
+test("a scoped coupon discounts only the products or categories it covers", () => {
+  const products = new Map<string, PricingProduct>([
+    ["bolt", bolt],
+    ["belt", { ...bolt, id: "belt", sku: "B-1", name: "تسمه", price: 100_000, categories: ["belts"], wholesalePrice: null, tiers: [], sellable: null }],
+  ]);
+  const lines = [
+    { productId: "bolt", qty: 1 },
+    { productId: "belt", qty: 1 },
+  ];
+  const byCat = v3({ products, lines, coupon: { code: "SCREW", percent: 50, categories: ["parts"] } });
+  assert.deepEqual([byCat.couponBase, byCat.discount?.amount], [10_000, 5_000]);
+  const byProduct = v3({ products, lines, coupon: { code: "BELT", percent: 10, products: ["belt"] } });
+  assert.deepEqual([byProduct.couponBase, byProduct.discount?.amount], [100_000, 10_000]);
+  const none = v3({ products, lines: [{ productId: "bolt", qty: 1 }], coupon: { code: "BELT", percent: 10, products: ["belt"] } });
+  assert.deepEqual([none.couponApplied, none.discount], [false, null]);
+});
+
+test("tax is on goods after discount, never on shipping", () => {
+  const r = v3({ lines: [{ productId: "bolt", qty: 10 }], taxPercent: 10, coupon: { code: "OFF10", percent: 10 }, shippingFee: 50_000 });
+  assert.equal(r.subtotal, 100_000);
+  assert.equal(r.discount?.amount, 10_000);
+  assert.deepEqual([r.tax, r.taxPercent], [9_000, 10]);
+  assert.equal(r.total, 100_000 - 10_000 + 9_000 + 50_000);
+  assert.equal(v3().tax, 0);
+});
+
+test("stock: more than the sellable quantity is refused with a clear message; untracked stock is unlimited", () => {
+  rejects(v3in({ lines: [{ productId: "bolt", qty: 121 }] }), /فقط ۱۲۰/);
+  rejects(v3in({ products: new Map([["bolt", { ...bolt, sellable: 0 }]]) }), /تمام شده/);
+  assert.equal(v3({ products: new Map([["bolt", { ...bolt, sellable: null }]]), lines: [{ productId: "bolt", qty: 999 }] }).items[0].qty, 999);
 });

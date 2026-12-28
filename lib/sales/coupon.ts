@@ -25,6 +25,9 @@ export interface CouponRecord {
   note: string;
   /** فقط برای کد شخصی */
   phone: string;
+  /** محدود به این محصولات/دسته‌ها؛ خالی = همه */
+  products: string[];
+  categories: string[];
   createdAt: string;
 }
 
@@ -35,6 +38,8 @@ export interface CouponOffer {
   expiresAt: string | null;
   eligible: boolean;
   reason?: string;
+  /** کد فقط روی بعضی کالاهاست */
+  scoped?: boolean;
 }
 
 export function isCouponKind(v: unknown): v is CouponKind {

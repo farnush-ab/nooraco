@@ -86,7 +86,7 @@ test("expired and inactive codes are refused", async () => {
 
 test("each phone uses a code once; concurrent redemptions let exactly one through", async () => {
   await C.createCoupon({ code: "ONCE10", percent: 10 });
-  assert.deepEqual(await C.validateCouponForOrder("once10", { phone: A }), { code: "ONCE10", percent: 10 });
+  assert.deepEqual(await C.validateCouponForOrder("once10", { phone: A }), { code: "ONCE10", percent: 10, products: [], categories: [] });
   const results = await Promise.allSettled([
     C.recordCouponRedemption({ code: "ONCE10", phone: A, orderNo: "N1" }),
     C.recordCouponRedemption({ code: "ONCE10", phone: A, orderNo: "N2" }),

@@ -5,7 +5,8 @@ import { toEnDigits } from "@/lib/phone";
 import { escapeRegex, normalizeFaText } from "@/lib/text";
 import { Machine as MachineModel } from "@/models/Machine";
 import { Product } from "@/models/Product";
-import { clean, ready } from "@/lib/admin/common";
+import { ready } from "@/lib/admin/common";
+import { toProduct, toPublicProduct, type PublicView } from "@/lib/product-shape";
 
 export const SHOP_SORTS = { new: "تازه‌ترین", price_asc: "ارزان‌ترین", price_desc: "گران‌ترین" } as const;
 export type ShopSort = keyof typeof SHOP_SORTS;
@@ -29,7 +30,7 @@ export interface ShopPage {
   pageSize: number;
 }
 
-export async function listShopProducts(query: ShopQuery): Promise<ShopPage> {
+export async function listShopProducts(query: ShopQuery, view: PublicView = { wholesale: false }): Promise<ShopPage> {
   await ready();
   const pageSize = Math.min(48, Math.max(1, Math.floor(Number(query.pageSize) || 24)));
   const page = Math.max(1, Math.floor(Number(query.page) || 1));
@@ -40,14 +41,21 @@ export async function listShopProducts(query: ShopQuery): Promise<ShopPage> {
     filter.category = { $in: [query.category, ...children] };
   }
   if (query.brand) filter.brand = query.brand;
-  if (query.machine) filter.compatibleMachines = query.machine;
+  /* سازگاری فقط وقتی کارشناس فنی تأییدش کرده روی سایت حساب می‌شود */
+  if (query.machine) Object.assign(filter, { compatibleMachines: query.machine, compatStatus: "verified" });
   if (query.type && MACHINE_TYPES.includes(query.type as MachineType)) filter.machineTypes = query.type;
   if (query.available) filter.available = true;
   const q = toEnDigits(normalizeFaText(query.q || "")).slice(0, 60);
   if (q) {
     const re = new RegExp(escapeRegex(q), "i");
     const machineIds = (await MachineModel.find({ model: re }).select("id").lean()).map((m) => m.id);
-    filter.$or = [{ name: re }, { sku: re }, { "variants.sku": re }, ...(machineIds.length ? [{ compatibleMachines: { $in: machineIds } }] : [])];
+    filter.$or = [
+      { name: re },
+      { sku: re },
+      { partNumber: re },
+      { "variants.sku": re },
+      ...(machineIds.length ? [{ compatibleMachines: { $in: machineIds }, compatStatus: "verified" }] : []),
+    ];
   }
   /* قیمت روی تماس (null) همیشه آخر */
   const sort: Record<string, 1 | -1> =
@@ -64,7 +72,7 @@ export async function listShopProducts(query: ShopQuery): Promise<ShopPage> {
     ]),
     Product.countDocuments(filter),
   ]);
-  return { items: docs.map((d) => clean<ProductT>(d)), total, page, pageSize };
+  return { items: docs.map((d) => toPublicProduct(toProduct(d), view)), total, page, pageSize };
 }
 
 export interface ShopProduct {
@@ -74,13 +82,19 @@ export interface ShopProduct {
   parentCategory: Category | null;
   machines: Machine[];
   related: ProductT[];
+  /** قطعات جایگزین و مکمل تأییدشده */
+  alternatives: ProductT[];
+  complements: ProductT[];
 }
 
-export async function getShopProduct(id: string): Promise<ShopProduct | null> {
+export async function getShopProduct(id: string, view: PublicView = { wholesale: false }): Promise<ShopProduct | null> {
   await ready();
   const doc = await Product.findOne({ id: String(id || "") }).lean();
   if (!doc) return null;
-  const product = clean<ProductT>(doc);
+  const product = toPublicProduct(toProduct(doc), view);
+  const linkedIds = [...product.alternatives, ...product.complements];
+  const linked = linkedIds.length ? (await Product.find({ id: { $in: linkedIds } }).lean()).map((d) => toPublicProduct(toProduct(d), view)) : [];
+  const pick = (ids: string[]) => ids.map((i) => linked.find((p) => p.id === i)).filter((p): p is ProductT => !!p);
   const meta = await getCatalogMeta();
   const category = meta.categories.find((c) => c.id === product.category) || null;
   const relatedDocs = await Product.find({ category: product.category, id: { $ne: product.id }, available: true }).sort({ featured: -1, sort: 1 }).limit(4).lean();
@@ -90,6 +104,8 @@ export async function getShopProduct(id: string): Promise<ShopProduct | null> {
     category,
     parentCategory: category?.parent ? meta.categories.find((c) => c.id === category.parent) || null : null,
     machines: meta.machines.filter((m) => product.compatibleMachines.includes(m.id)),
-    related: relatedDocs.map((d) => clean<ProductT>(d)),
+    related: relatedDocs.filter((d) => !linkedIds.includes(d.id)).map((d) => toPublicProduct(toProduct(d), view)),
+    alternatives: pick(product.alternatives),
+    complements: pick(product.complements),
   };
 }

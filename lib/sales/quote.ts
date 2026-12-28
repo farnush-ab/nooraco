@@ -7,7 +7,8 @@ import { User } from "@/models/User";
 import { validateCouponForOrder } from "./coupon-server";
 import type { OrderDiscount, OrderItem } from "./order-types";
 import { loadProducts } from "./orders";
-import { priceCart, type CartLine } from "./pricing";
+import { priceCart, type CartLine, type PricingCoupon } from "./pricing";
+import { activeTaxPercent } from "@/lib/store-settings";
 import { isProvince } from "./provinces";
 import { shippingOptionsFor, type ShippingMethod } from "./shipping";
 
@@ -18,6 +19,11 @@ export interface CartQuote {
   discount: OrderDiscount | null;
   couponError: string;
   wholesalePercent: number;
+  /** حساب عمده‌ی تأییدشده */
+  wholesale: boolean;
+  tax: number;
+  taxPercent: number;
+  taxLabel: string;
   shippingOptions: ShippingMethod[];
   shipping: ShippingMethod | null;
   shippingFee: number;
@@ -29,6 +35,16 @@ export interface CartQuote {
   walletBalance: number;
 }
 
+/** بهای تمام‌شده به مشتری نمی‌رسد */
+const publicItems = (items: OrderItem[]): OrderItem[] => items.map(({ unitCost, ...it }) => (void unitCost, it));
+
+/** چرا کد اعمال نشد */
+function couponMiss(c: PricingCoupon, base: number, wholesalePercent: number): string {
+  const scoped = (c.products?.length || 0) + (c.categories?.length || 0) > 0;
+  if (base <= 0) return scoped ? "این کد فقط برای کالاهای مشخصی است و هیچ‌کدام در سبد شما نیست" : "این کد روی کالاهای با قیمت عمده اعمال نمی‌شود";
+  return `تخفیف عمده‌ی شما (${wholesalePercent.toLocaleString("fa-IR")}٪) بیشتر است؛ کد اعمال نشد`;
+}
+
 export async function quoteCart(
   rawLines: unknown,
   opts: { userId?: string | null; couponCode?: string; province?: string; shippingMethod?: string }
@@ -38,6 +54,8 @@ export async function quoteCart(
   const settings = await getStoreSettings();
   const user = opts.userId ? await User.findById(opts.userId).lean() : null;
   const wholesalePercent = user?.customerType === "wholesale" ? user.wholesalePercent || 0 : 0;
+  const wholesale = user?.customerType === "wholesale";
+  const taxPercent = activeTaxPercent(settings);
   const products = await loadProducts(lines);
 
   /* هر ردیف جدا: خراب‌ها کنار گذاشته می‌شوند */
@@ -52,7 +70,7 @@ export async function quoteCart(
     }
   }
 
-  let coupon: { code: string; percent: number } | null = null;
+  let coupon: PricingCoupon | null = null;
   let couponError = "";
   if (opts.couponCode?.trim()) {
     try {
@@ -80,6 +98,10 @@ export async function quoteCart(
     discount: null,
     couponError,
     wholesalePercent,
+    wholesale,
+    tax: 0,
+    taxPercent,
+    taxLabel: settings.tax.label,
     shippingOptions,
     shipping,
     shippingFee: 0,
@@ -90,19 +112,20 @@ export async function quoteCart(
     walletBalance: user?.walletBalance || 0,
   };
   if (!good.length) return empty;
-  const base = { lines: good, products, wholesalePercent, coupon, shippingFee: shipping?.fee || 0, freeShippingOver: settings.shipping.freeShippingOver };
+  const base = { lines: good, products, wholesalePercent, wholesale, taxPercent, coupon, shippingFee: shipping?.fee || 0, freeShippingOver: settings.shipping.freeShippingOver };
   try {
     const r = priceCart({ ...base, minOrder: settings.brand.minOrder });
-    if (coupon && !r.couponApplied && !couponError) couponError = `تخفیف عمده‌ی شما (${wholesalePercent.toLocaleString("fa-IR")}٪) بیشتر است؛ کد اعمال نشد`;
-    return { ...empty, items: r.items, subtotal: r.subtotal, discount: r.discount, couponError, shippingFee: shipping ? r.shippingFee : 0, total: shipping ? r.total : r.total - r.shippingFee };
+    if (coupon && !r.couponApplied && !couponError) couponError = couponMiss(coupon, r.couponBase, wholesalePercent);
+    return { ...empty, items: publicItems(r.items), subtotal: r.subtotal, discount: r.discount, tax: r.tax, couponError, shippingFee: shipping ? r.shippingFee : 0, total: shipping ? r.total : r.total - r.shippingFee };
   } catch (err) {
     /* فقط حداقل مبلغ سفارش می‌ماند؛ مبلغ را بدون آن نشان می‌دهیم */
     const r = priceCart({ ...base, minOrder: 0 });
     return {
       ...empty,
-      items: r.items,
+      items: publicItems(r.items),
       subtotal: r.subtotal,
       discount: r.discount,
+      tax: r.tax,
       shippingFee: shipping ? r.shippingFee : 0,
       total: shipping ? r.total : r.total - r.shippingFee,
       error: err instanceof AdminError ? err.message : "سبد قابل محاسبه نیست",

@@ -129,6 +129,10 @@ async function settleAttempt(
     paymentLog("info", "verify.paid", log);
     /* مشتری وسط پرداخت سفارش را لغو کرده بود: پولی که رسید به کیف پولش برمی‌گردد */
     if (updated.status === "cancelled") await refundCancelledOrderToWallet(updated, { includePaid: true });
+    else {
+      const { reReserveAfterPayment } = await import("./lifecycle");
+      await reReserveAfterPayment(updated);
+    }
     const fresh = await reload(updated);
     if (sendSms) notifyPayment(fresh, true);
     return { order: toPublicOrder(fresh, { token: true }), paid: true, pending: false };

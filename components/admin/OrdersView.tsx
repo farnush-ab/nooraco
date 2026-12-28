@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { adminFetch } from "@/lib/admin-client";
 import type { AdminOrder, OrderPage } from "@/lib/admin/orders";
 import { canMutate } from "@/lib/roles";
-import { ORDER_STATUSES, ORDER_STATUS_LABEL, PAY_STATUS_LABEL } from "@/lib/sales/order-types";
+import { ORDER_STATUS_LABEL, PAY_STATUS_LABEL } from "@/lib/sales/order-types";
 import type { SectionViewProps } from "./sections";
 import { Button } from "./ui/Button";
 import { DataList } from "./ui/DataList";
@@ -13,15 +13,18 @@ import { toast } from "./ui/toast";
 import { OrderSheet, type OrderAction } from "./OrderSheet";
 import { fa, faDate, toman } from "./format";
 
+/* سند ۳.۰: نمای اصلی فقط سفارش‌های جاری؛ تحویل‌شده و لغوشده در «بایگانی» (چیزی پاک نمی‌شود) */
 const FILTERS: { id: string; label: string }[] = [
-  { id: "", label: "همه" },
+  { id: "", label: "جاری" },
   { id: "pending", label: ORDER_STATUS_LABEL.pending },
+  { id: "confirmed", label: ORDER_STATUS_LABEL.confirmed },
+  { id: "shipped", label: ORDER_STATUS_LABEL.shipped },
   { id: "unpaid", label: "پرداخت‌نشده" },
-  ...ORDER_STATUSES.filter((s) => s !== "pending").map((s) => ({ id: s, label: ORDER_STATUS_LABEL[s] })),
+  { id: "archive", label: "بایگانی" },
 ];
 
 export function OrdersView({ state, reload }: SectionViewProps) {
-  const [filter, setFilterRaw] = useState("pending");
+  const [filter, setFilterRaw] = useState("");
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [page, setPage] = useState(1);
@@ -98,7 +101,7 @@ export function OrdersView({ state, reload }: SectionViewProps) {
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const countOf = (id: string) => (data ? (id === "" ? data.counts.all : data.counts[id as keyof OrderPage["counts"]]) : null);
+  const countOf = (id: string) => (data ? (id === "" ? data.counts.active : data.counts[id as keyof OrderPage["counts"]]) : null);
 
   return (
     <div>

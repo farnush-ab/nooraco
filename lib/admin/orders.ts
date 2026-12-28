@@ -6,8 +6,8 @@ import { toEnDigits } from "@/lib/phone";
 import { notify } from "@/lib/sms";
 import { escapeRegex, normalizeFaText } from "@/lib/text";
 import { Order, type OrderDoc } from "@/models/Order";
-import { adminCancelOrder, advanceOrder, setTracking, type Actor } from "@/lib/sales/lifecycle";
-import { NEXT_STATUS, ORDER_STATUSES, isOrderStatus, type OrderStatus, type PublicOrder } from "@/lib/sales/order-types";
+import { adminCancelOrder, advanceOrder, releaseStaleReservations, setTracking, type Actor } from "@/lib/sales/lifecycle";
+import { ACTIVE_STATUSES, ARCHIVE_STATUSES, NEXT_STATUS, ORDER_STATUSES, isOrderStatus, type OrderStatus, type PublicOrder } from "@/lib/sales/order-types";
 import { toPublicOrder } from "@/lib/sales/orders";
 import { recheckOrderPayment } from "@/lib/sales/payments";
 import { asInput, ready } from "./common";
@@ -19,16 +19,19 @@ export interface AdminOrder extends PublicOrder {
   history: { status: OrderStatus; at: string; by: string }[];
   gateway: string;
   attempts: { transid: string; amount: number; status: string; sandbox: boolean; error: string; createdAt: string }[];
+  /** بهای تمام‌شده‌ی ردیف‌ها (null = برای ردیفی ثبت نشده) — فقط مدیر و حسابدار */
+  itemCosts: (number | null)[];
 }
 
-export type OrderFilter = OrderStatus | "unpaid" | "";
+/** «» = سفارش‌های جاری (نمای اصلی)؛ archive = تحویل‌شده و لغوشده؛ all = همه */
+export type OrderFilter = OrderStatus | "unpaid" | "archive" | "all" | "";
 
 export interface OrderPage {
   items: AdminOrder[];
   total: number;
   page: number;
   pageSize: number;
-  counts: Record<OrderStatus | "unpaid" | "all", number>;
+  counts: Record<OrderStatus | "unpaid" | "all" | "active" | "archive", number>;
 }
 
 export function toAdminOrder(doc: OrderDocument): AdminOrder {
@@ -44,14 +47,19 @@ export function toAdminOrder(doc: OrderDocument): AdminOrder {
       error: a.error || "",
       createdAt: new Date(a.createdAt).toISOString(),
     })),
+    itemCosts: doc.items.map((it) => (typeof it.unitCost === "number" ? it.unitCost : null)),
   };
 }
+
+/** بهای تمام‌شده برای نقش‌هایی که نباید ببینند */
+export const hideOrderCost = (o: AdminOrder): AdminOrder => ({ ...o, itemCosts: o.items.map(() => null) });
 
 /** پرداخت‌نشده = نه پرداخت‌شده، نه در محل، نه لغوشده */
 const UNPAID: Record<string, unknown> = { paymentStatus: { $ne: "paid" }, paymentMethod: { $ne: "cod" }, status: { $ne: "cancelled" } };
 
 export async function listOrders(query: { q?: string; filter?: string; page?: number; pageSize?: number }): Promise<OrderPage> {
   await ready();
+  await releaseStaleReservations();
   const pageSize = Math.min(100, Math.max(1, Math.floor(Number(query.pageSize) || 20)));
   const page = Math.max(1, Math.floor(Number(query.page) || 1));
   const base: Record<string, unknown> = {};
@@ -61,7 +69,16 @@ export async function listOrders(query: { q?: string; filter?: string; page?: nu
     base.$or = [{ orderNo: re }, { "customer.phone": re }, { "customer.name": re }, { "address.recipientName": re }, { "address.recipientPhone": re }];
   }
   const f = query.filter || "";
-  const filter = f === "unpaid" ? { ...base, ...UNPAID } : isOrderStatus(f) ? { ...base, status: f } : base;
+  const filter =
+    f === "unpaid"
+      ? { ...base, ...UNPAID }
+      : isOrderStatus(f)
+        ? { ...base, status: f }
+        : f === "archive"
+          ? { ...base, status: { $in: ARCHIVE_STATUSES } }
+          : f === "all"
+            ? base
+            : { ...base, status: { $in: ACTIVE_STATUSES } };
 
   const [docs, total, byStatus, unpaid] = await Promise.all([
     Order.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize),
@@ -73,6 +90,8 @@ export async function listOrders(query: { q?: string; filter?: string; page?: nu
   for (const r of byStatus) counts[r._id] = r.n;
   counts.unpaid = unpaid;
   counts.all = ORDER_STATUSES.reduce((sum, s) => sum + counts[s], 0);
+  counts.active = ACTIVE_STATUSES.reduce((sum, s) => sum + counts[s], 0);
+  counts.archive = ARCHIVE_STATUSES.reduce((sum, s) => sum + counts[s], 0);
   return { items: docs.map(toAdminOrder), total, page, pageSize, counts };
 }
 

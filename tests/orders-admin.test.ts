@@ -50,7 +50,8 @@ test("markPaid unlocks an unpaid online order; history keeps the staff name in t
   assert.equal(c.status, "confirmed");
   assert.equal(c.history.at(-1)?.by, "مدیر سفارش");
   assert.equal(c.statusHistory.at(-1)?.by, "shop");
-  await A.adminOrderAction(o.orderNo, { action: "advance" }, staff);
+  /* سند ۳.۰: بعد از تأیید مستقیم ارسال؛ بدون کد رهگیری پذیرفته نمی‌شود */
+  await assert.rejects(A.adminOrderAction(o.orderNo, { action: "advance" }, staff), /کد رهگیری/);
   const s = await A.adminOrderAction(o.orderNo, { action: "advance", trackingCode: "PT-1", carrier: "" }, staff);
   assert.deepEqual([s.status, s.trackingCode], ["shipped", "PT-1"]);
   const fixed = await A.adminOrderAction(o.orderNo, { action: "tracking", trackingCode: "PT-2" }, staff);

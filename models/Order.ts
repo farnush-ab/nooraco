@@ -40,7 +40,14 @@ export interface OrderDoc {
   discount: OrderDiscount | null;
   shippingMethod: OrderShipping;
   shippingFee: number;
+  /** مالیات (تومان) و درصدش هنگام سفارش */
+  tax: number;
+  taxPercent: number;
   total: number;
+  /** موجودی رزروشده برای این سفارش (فقط محصولات کنترل‌شده)؛ با ارسال کسر و با لغو آزاد می‌شود */
+  reservedStock: { productId: string; qty: number }[];
+  /** موجودی این سفارش از انبار کم شده (ارسال) */
+  stockDeducted: boolean;
   notes: string;
   paymentMethod: PayMethod;
   paymentStatus: PayStatus;
@@ -73,6 +80,9 @@ const OrderItemSchema = new Schema<OrderItem>(
     qty: { type: Number, required: true },
     unitPrice: { type: Number, required: true },
     lineTotal: { type: Number, required: true },
+    retailPrice: { type: Number },
+    priceKind: { type: String, enum: ["retail", "wholesale", "tier"], default: "retail" },
+    unitCost: { type: Number, default: null },
   },
   { _id: false }
 );
@@ -114,7 +124,11 @@ const OrderSchema = new Schema<OrderDoc>(
     discount: { type: Schema.Types.Mixed, default: null },
     shippingMethod: { type: Schema.Types.Mixed, required: true },
     shippingFee: { type: Number, required: true },
+    tax: { type: Number, default: 0 },
+    taxPercent: { type: Number, default: 0 },
     total: { type: Number, required: true },
+    reservedStock: { type: [{ productId: String, qty: Number, _id: false }], default: [] },
+    stockDeducted: { type: Boolean, default: false },
     notes: { type: String, default: "" },
     paymentMethod: { type: String, enum: PAY_METHODS, required: true },
     paymentStatus: { type: String, enum: ["unpaid", "paid", "failed"], default: "unpaid" },

@@ -32,7 +32,9 @@ import { asInput, fa, money, nextSort, ready, text, uniqueId, type Input } from 
 /** فیلدهایی که فقط سرور عوضشان می‌کند (رزرو، وضعیت تأیید سازگاری، تاریخچه‌ی قیمت) */
 export const SERVER_FIELDS = ["reserved", "compatStatus", "compatVerifiedBy", "compatVerifiedAt", "priceHistory"] as const;
 type ServerField = (typeof SERVER_FIELDS)[number];
-export type ProductFields = Omit<ProductT, "id" | "sort" | ServerField> & { sort?: number };
+export type ProductFields = Omit<ProductT, "id" | "sort" | ServerField> & {
+  sort?: number;
+};
 
 /** چه کسی این تغییر را می‌دهد؛ برای تاریخچه‌ی قیمت و تأیید سازگاری */
 export interface ProductActor {
@@ -66,12 +68,29 @@ export const dbLookup: ProductLookup = {
   categoryExists: async (id) => !!(await Category.exists({ id })),
   brandExists: async (id) => !!(await Brand.exists({ id })),
   missingMachine: async (ids) => {
-    const found = new Set((await Machine.find({ id: { $in: ids } }).select("id").lean()).map((m) => m.id));
+    const found = new Set(
+      (
+        await Machine.find({ id: { $in: ids } })
+          .select("id")
+          .lean()
+      ).map((m) => m.id)
+    );
     return ids.find((m) => !found.has(m));
   },
-  skuOwner: async (sku) => (await Product.findOne({ $or: [{ sku }, { "variants.sku": sku }] }).select("id").lean())?.id,
+  skuOwner: async (sku) =>
+    (
+      await Product.findOne({ $or: [{ sku }, { "variants.sku": sku }] })
+        .select("id")
+        .lean()
+    )?.id,
   missingProduct: async (ids) => {
-    const found = new Set((await Product.find({ id: { $in: ids } }).select("id").lean()).map((p) => p.id));
+    const found = new Set(
+      (
+        await Product.find({ id: { $in: ids } })
+          .select("id")
+          .lean()
+      ).map((p) => p.id)
+    );
     return ids.find((m) => !found.has(m));
   },
 };
@@ -111,7 +130,13 @@ export function videoField(v: unknown): string {
 }
 
 function idList(v: unknown, label: string, self: string | undefined, max = 20): string[] {
-  const ids = [...new Set(list<unknown>(v).map((x) => String(x).trim()).filter(Boolean))];
+  const ids = [
+    ...new Set(
+      list<unknown>(v)
+        .map((x) => String(x).trim())
+        .filter(Boolean)
+    ),
+  ];
   if (ids.length > max) throw new AdminError(`${label}: حداکثر ${fa(max)} مورد`, 400);
   if (self && ids.includes(self)) throw new AdminError(`${label}: محصول نمی‌تواند جایگزین یا مکمل خودش باشد`, 400);
   return ids;
@@ -145,7 +170,11 @@ function docsField(v: unknown): ProductDocT[] {
     const d = asInput(r);
     if (!isMediaUrl(d.url, "docs")) throw new AdminError("فایل نامعتبر است؛ دوباره آپلود کنید", 400);
     const kind = (PRODUCT_DOC_KINDS.includes(d.kind as ProductDocKind) ? d.kind : "other") as ProductDocKind;
-    return { kind, label: text(d.label, 60, "عنوان فایل"), url: d.url as string };
+    return {
+      kind,
+      label: text(d.label, 60, "عنوان فایل"),
+      url: d.url as string,
+    };
   });
 }
 
@@ -157,12 +186,7 @@ function list<T>(v: unknown): T[] {
  * ورودی خام پنل → فیلدهای معتبر محصول. در update ورودی با مقدار فعلی ادغام شده می‌آید و
  * selfId همان محصول است تا کد خودش تکراری حساب نشود.
  */
-export async function sanitizeProduct(
-  raw: unknown,
-  mode: "create" | "update",
-  selfId?: string,
-  lookup: ProductLookup = dbLookup
-): Promise<ProductFields> {
+export async function sanitizeProduct(raw: unknown, mode: "create" | "update", selfId?: string, lookup: ProductLookup = dbLookup): Promise<ProductFields> {
   const input = asInput(raw);
   const self = mode === "update" ? selfId : undefined;
   const skuTaken = async (code: string) => {
@@ -296,7 +320,14 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.
 const actorName = (a?: ProductActor) => (a ? a.name || a.phone : "");
 
 function priceEntry(f: Pick<ProductT, "price" | "wholesalePrice" | "costPrice">, by: string, approvedBy = "") {
-  return { at: new Date(), by, price: f.price, wholesalePrice: f.wholesalePrice, costPrice: f.costPrice, approvedBy };
+  return {
+    at: new Date(),
+    by,
+    price: f.price,
+    wholesalePrice: f.wholesalePrice,
+    costPrice: f.costPrice,
+    approvedBy,
+  };
 }
 
 export async function createProduct(input: unknown, actor?: ProductActor): Promise<ProductT> {
@@ -317,7 +348,19 @@ export async function createProduct(input: unknown, actor?: ProductActor): Promi
     priceHistory: hasPrice ? [priceEntry(f, actorName(actor))] : [],
   });
   if (f.stock) {
-    await StockMove.create({ at: new Date(), productId: id, sku: f.sku, name: f.name, type: "in", delta: f.stock, before: 0, after: f.stock, by: actorName(actor), note: "موجودی اولیه", ref: "" });
+    await StockMove.create({
+      at: new Date(),
+      productId: id,
+      sku: f.sku,
+      name: f.name,
+      type: "in",
+      delta: f.stock,
+      before: 0,
+      after: f.stock,
+      by: actorName(actor),
+      note: "موجودی اولیه",
+      ref: "",
+    });
   }
   invalidateStoreCache();
   return toProduct(doc);
@@ -352,15 +395,25 @@ export async function updateProduct(id: string, input: unknown, actor?: ProductA
 
   if (raw.verifyCompat === true) {
     if (!canVerifyCompat(actor)) throw new AdminError("تأیید سازگاری فقط با کارشناس فنی یا مدیر است", 403);
-    Object.assign(set, { compatStatus: "verified", compatVerifiedBy: actorName(actor), compatVerifiedAt: new Date() });
+    Object.assign(set, {
+      compatStatus: "verified",
+      compatVerifiedBy: actorName(actor),
+      compatVerifiedAt: new Date(),
+    });
   } else if (COMPAT_FIELDS.some((k) => !sameJson(current[k], f[k])) && !canVerifyCompat(actor)) {
-    Object.assign(set, { compatStatus: "draft", compatVerifiedBy: "", compatVerifiedAt: null });
+    Object.assign(set, {
+      compatStatus: "draft",
+      compatVerifiedBy: "",
+      compatVerifiedAt: null,
+    });
   }
 
   const priceChanged = (["price", "wholesalePrice", "costPrice"] as const).some((k) => current[k] !== f[k]);
   if (priceChanged) {
     const entry = opts.requestedBy ? priceEntry(f, opts.requestedBy, actorName(actor)) : priceEntry(f, actorName(actor));
-    update.$push = { priceHistory: { $each: [entry], $position: 0, $slice: 50 } };
+    update.$push = {
+      priceHistory: { $each: [entry], $position: 0, $slice: 50 },
+    };
   }
 
   let stockMove: { delta: number; before: number } | null = null;
@@ -374,16 +427,29 @@ export async function updateProduct(id: string, input: unknown, actor?: ProductA
     }
   }
 
-  const doc = await Product.findOneAndUpdate({ id }, update, { returnDocument: "after" });
+  const doc = await Product.findOneAndUpdate({ id }, update, {
+    returnDocument: "after",
+  });
   if (stockMove) {
     await StockMove.create({
-      at: new Date(), productId: id, sku: f.sku, name: f.name, type: "adjust",
-      delta: stockMove.delta, before: stockMove.before, after: stockMove.before + stockMove.delta,
-      by: actorName(actor), note: "ویرایش محصول", ref: "",
+      at: new Date(),
+      productId: id,
+      sku: f.sku,
+      name: f.name,
+      type: "adjust",
+      delta: stockMove.delta,
+      before: stockMove.before,
+      after: stockMove.before + stockMove.delta,
+      by: actorName(actor),
+      note: "ویرایش محصول",
+      ref: "",
     });
   }
   await deleteRemovedMedia(current.images || [], f.images);
-  await deleteRemovedMedia((current.docs || []).map((d) => d.url), f.docs.map((d) => d.url));
+  await deleteRemovedMedia(
+    (current.docs || []).map((d) => d.url),
+    f.docs.map((d) => d.url)
+  );
   invalidateStoreCache();
   return toProduct(doc);
 }
@@ -397,7 +463,10 @@ export async function deleteProduct(id: string): Promise<void> {
   /* از فهرست جایگزین/مکمل بقیه هم پاک شود */
   await Product.updateMany({ $or: [{ alternatives: id }, { complements: id }] }, { $pull: { alternatives: id, complements: id } });
   await deleteRemovedMedia(current.images || [], []);
-  await deleteRemovedMedia((current.docs || []).map((d) => d.url), []);
+  await deleteRemovedMedia(
+    (current.docs || []).map((d) => d.url),
+    []
+  );
   invalidateStoreCache();
 }
 
@@ -466,9 +535,22 @@ export interface ProductQuery {
 /** شرط Mongo برای موجودی قابل فروش = stock − reserved */
 export function stockFilter(state: "low" | "out" | "in"): Record<string, unknown> {
   const sellable = { $subtract: ["$stock", { $ifNull: ["$reserved", 0] }] };
-  if (state === "out") return { $or: [{ available: false }, { stock: { $ne: null }, $expr: { $lte: [sellable, 0] } }] };
-  if (state === "low") return { available: true, stock: { $ne: null }, $expr: { $and: [{ $gt: [sellable, 0] }, { $lte: [sellable, { $ifNull: ["$minStock", 0] }] }] } };
-  return { available: true, $or: [{ stock: null }, { $expr: { $gt: [sellable, { $ifNull: ["$minStock", 0] }] } }] };
+  if (state === "out")
+    return {
+      $or: [{ available: false }, { stock: { $ne: null }, $expr: { $lte: [sellable, 0] } }],
+    };
+  if (state === "low")
+    return {
+      available: true,
+      stock: { $ne: null },
+      $expr: {
+        $and: [{ $gt: [sellable, 0] }, { $lte: [sellable, { $ifNull: ["$minStock", 0] }] }],
+      },
+    };
+  return {
+    available: true,
+    $or: [{ stock: null }, { $expr: { $gt: [sellable, { $ifNull: ["$minStock", 0] }] } }],
+  };
 }
 
 export interface ProductPage {
@@ -503,12 +585,18 @@ export async function listProducts(query: ProductQuery): Promise<ProductPage> {
   if (q) {
     const re = new RegExp(escapeRegex(q), "i");
     const machineIds = (await Machine.find({ model: re }).select("id").lean()).map((m) => m.id);
-    and.push({ $or: [{ name: re }, { sku: re }, { partNumber: re }, { "variants.sku": re }, ...(machineIds.length ? [{ compatibleMachines: { $in: machineIds } }] : [])] });
+    and.push({
+      $or: [{ name: re }, { sku: re }, { partNumber: re }, { "variants.sku": re }, ...(machineIds.length ? [{ compatibleMachines: { $in: machineIds } }] : [])],
+    });
   }
   if (and.length) filter.$and = and;
 
   const [docs, total] = await Promise.all([
-    Product.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+    Product.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
+      .lean(),
     Product.countDocuments(filter),
   ]);
   return { items: docs.map((d) => toProduct(d)), total, page, pageSize };

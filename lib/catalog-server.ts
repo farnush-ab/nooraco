@@ -16,6 +16,7 @@ import { Post } from "@/models/Post";
 import { Category } from "@/models/Category";
 import { Machine } from "@/models/Machine";
 import { Product } from "@/models/Product";
+import { toProduct, toPublicProduct } from "@/lib/product-shape";
 import { Settings } from "@/models/Settings";
 import { globalSingleton } from "@/lib/global-store";
 
@@ -108,7 +109,7 @@ export async function getFeaturedProducts(): Promise<ProductT[]> {
   return cached("featured", async () => {
     await ready();
     const docs = await Product.find({ featured: true }).sort({ sort: 1 }).lean();
-    return docs.map((d) => clean<ProductT>(d as unknown as Record<string, unknown>));
+    return docs.map((d) => toPublicProduct(toProduct(d)));
   });
 }
 

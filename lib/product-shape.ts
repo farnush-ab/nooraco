@@ -1,12 +1,19 @@
 /* شکل محصول برای پنل (کامل) و برای سایت (بدون داده‌ی داخلی). فقط سرور. */
 import { PRODUCT_V3_DEFAULTS, type Product } from "@/lib/catalog-types";
-import { clean } from "@/lib/admin/common";
+
+/* بدون وابستگی به lib/admin تا catalog-server ← product-shape حلقه نسازد */
+function clean(doc: unknown): Record<string, unknown> {
+  const plain = ((doc as { toObject?: () => object }).toObject?.() ?? doc) as Record<string, unknown>;
+  const { _id, __v, createdAt, updatedAt, ...rest } = plain;
+  void _id; void __v; void createdAt; void updatedAt;
+  return rest;
+}
 
 const iso = (d: unknown): string | null => (d ? new Date(d as string).toISOString() : null);
 
 /** سند Mongo → محصول کامل؛ سند قدیمی که فیلدهای تازه را ندارد پیش‌فرض می‌گیرد */
 export function toProduct(doc: unknown): Product {
-  const raw = clean<Record<string, unknown>>(doc);
+  const raw = clean(doc);
   const p = { ...PRODUCT_V3_DEFAULTS, ...raw } as unknown as Product & { compatVerifiedAt: unknown };
   return {
     ...p,

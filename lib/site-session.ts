@@ -9,6 +9,8 @@ export interface SiteCustomer {
   phone: string;
   name: string;
   wholesalePercent: number;
+  /** حساب عمده‌ی تأییدشده: قیمت عمده‌ی محصول را می‌بیند */
+  wholesale: boolean;
 }
 
 export async function currentCustomer(): Promise<SiteCustomer | null> {
@@ -18,7 +20,7 @@ export async function currentCustomer(): Promise<SiteCustomer | null> {
     await dbConnect();
     const u = await User.findById(id).select("phone name customerType wholesalePercent blocked").lean();
     if (!u || u.blocked) return null;
-    return { id, phone: u.phone, name: u.name || "", wholesalePercent: u.customerType === "wholesale" ? u.wholesalePercent || 0 : 0 };
+    return { id, phone: u.phone, name: u.name || "", wholesalePercent: u.customerType === "wholesale" ? u.wholesalePercent || 0 : 0, wholesale: u.customerType === "wholesale" };
   } catch {
     return null;
   }
