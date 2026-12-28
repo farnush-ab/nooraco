@@ -1,15 +1,9 @@
 import { Schema, model, models, type Model } from "mongoose";
 
-/** نوع هر تغییر موجودی فیزیکی (سند ۳.۰، بخش ۸: تاریخچه‌ی ورود و خروج) */
-export const STOCK_MOVE_TYPES = ["in", "out", "adjust", "sale", "return"] as const;
-export type StockMoveType = (typeof STOCK_MOVE_TYPES)[number];
-export const STOCK_MOVE_LABEL: Record<StockMoveType, string> = {
-  in: "ورود کالا",
-  out: "خروج دستی",
-  adjust: "اصلاح شمارش",
-  sale: "ارسال سفارش",
-  return: "برگشت سفارش",
-};
+import { STOCK_MOVE_TYPES, STOCK_MOVE_LABEL, type StockMoveType } from "@/lib/stock-types";
+
+/** نوع هر تغییر موجودی فیزیکی (سند ۳.۰، بخش ۸) — تعریف در lib/stock-types */
+export { STOCK_MOVE_TYPES, STOCK_MOVE_LABEL, type StockMoveType };
 
 export interface StockMoveDoc {
   at: Date;

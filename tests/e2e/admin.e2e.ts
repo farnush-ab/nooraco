@@ -417,6 +417,50 @@ async function seedPartRequest(width: number) {
   await R.createPartRequest(c, { machine: "JUKI DDL-8700", description: `دندانه‌ی سه‌میلی ${width}`, images: [] });
 }
 
+async function seedInventory(width: number) {
+  await (await import("../../lib/mongodb")).dbConnect();
+  await (await import("../../lib/seed")).ensureSeeded();
+  const { Product } = await import("../../models/Product");
+  /* هر عرض محصول خودش را دارد تا دو اجرا روی هم اثر نگذارند */
+  const id = width === 390 ? "sh-bob-25" : "sh-gear-ddl";
+  await Product.updateOne({ id }, { $set: { stock: 2, reserved: 0, minStock: 5, incoming: 0, location: { shelf: "B", level: "2", drawer: "" } } });
+}
+
+const inventoryCheck: Check = async (page, width) => {
+  const label = `/admin?s=inventory@${width}`;
+  assert.equal(await panelTitle(page), "انبار", label);
+  const dialog = page.getByRole("dialog");
+  const name = width === 390 ? "ماسوره فلزی ۲۵ عددی" : "چرخ‌دنده اصلی راسته‌دوز";
+  await visible(page, "رو به اتمام").waitFor();
+  await page.locator(".adm-datalist").getByText(name).filter({ visible: true }).first().click();
+  await dialog.getByRole("radio", { name: "خروج" }).click();
+  await dialog.getByLabel("تعداد خروجی").fill("1");
+  await dialog.getByRole("button", { name: "ثبت خروج" }).click();
+  await dialog.getByText("دلیل خروج را بنویسید", { exact: false }).waitFor();
+  await dialog.getByRole("radio", { name: "ورود کالا" }).click();
+  await dialog.getByLabel("تعداد ورودی").fill("۱۰");
+  await dialog.getByText("موجودی بعد از ثبت: ۱۲").waitFor();
+  await dialog.getByRole("button", { name: "ثبت ورود کالا" }).click();
+  await expectToast(page, "ورود کالا ثبت شد — موجودی ۱۲");
+  await dialog.locator(".adm-delta.pos", { hasText: "۱۰" }).filter({ visible: true }).first().waitFor();
+  await expectNoHorizontalScroll(page, `${label} sheet`);
+  await dialog.getByRole("button", { name: "بستن" }).last().click();
+  /* دیگر رو به اتمام نیست */
+  await page.getByRole("tab", { name: /ورود و خروج/ }).click();
+  await visible(page, "ورود کالا").waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const labelsCheck: Check = async (page, width) => {
+  const label = `/admin/labels@${width}`;
+  await page.getByRole("heading", { name: "برچسب انبار" }).waitFor();
+  await page.locator(".lbl-bar rect").first().waitFor({ timeout: 15_000 });
+  await page.locator(".lbl-qr svg").first().waitFor({ timeout: 15_000 });
+  await page.getByLabel("تعداد از هر کالا").selectOption("3");
+  assert.equal(await page.locator(".lbl").count(), 3, `${label}: copies`);
+  await expectNoHorizontalScroll(page, label);
+};
+
 const customersCheck: Check = async (page, width) => {
   const label = `/admin?s=customers@${width}`;
   assert.equal(await panelTitle(page), "مشتریان", label);
@@ -562,6 +606,8 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=team", session: owner, check: teamCheck },
   { path: "/admin?s=orders", session: owner, setup: seedSales, check: ordersCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=payments", session: owner, check: paymentsCheck },
+  { path: "/admin?s=inventory", session: () => sessionFor("warehouse", "09120005555"), setup: seedInventory, check: inventoryCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin/labels?ids=sh-bob-25", session: owner, setup: seedInventory, check: labelsCheck },
   { path: "/admin?s=customers", session: owner, setup: seedRequests, check: customersCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=part-requests", session: owner, setup: seedPartRequest, check: partRequestsCheck, ignoreConsole: [/status of 400/] },
   { path: "/admin?s=reports", session: owner, setup: seedSales, check: reportsCheck },

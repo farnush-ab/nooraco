@@ -20,6 +20,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminSection } from "@/lib/roles";
@@ -44,6 +45,7 @@ import { InsightsView } from "./InsightsView";
 import { ReportsView } from "./ReportsView";
 import { ApprovalsView } from "./ApprovalsView";
 import { ActivityView } from "./ActivityView";
+import { InventoryView } from "./InventoryView";
 
 export interface SectionViewProps {
   state: AdminState;
@@ -69,6 +71,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "categories", label: "دسته‌بندی‌ها", icon: FolderTree, group: "فروشگاه", View: CategoriesView },
   { id: "brands", label: "برندها", icon: Tag, group: "فروشگاه", View: BrandsView },
   { id: "machines", label: "مدل‌های چرخ", icon: Factory, group: "فروشگاه", View: MachinesView },
+  { id: "inventory", label: "انبار", icon: Warehouse, group: "فروشگاه", View: InventoryView },
   { id: "customers", label: "مشتریان", icon: Users, group: "افراد", View: CustomersView },
   { id: "insights", label: "شناخت مشتری", icon: LineChart, group: "افراد", View: InsightsView },
   { id: "team", label: "تیم ادمین", icon: ShieldCheck, group: "افراد", View: TeamView },
