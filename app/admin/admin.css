@@ -199,8 +199,11 @@
 .adm-input, .adm-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .adm-field select, .adm-field textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--adm-line);
   background: #fff; color: var(--adm-ink); font-size: 16px; /* ۱۶px: iOS زوم نمی‌کند */
+  line-height: 1.5; /* ورودی و فهرست کشویی هم‌قد شوند */
 }
 .adm-field textarea { min-height: 96px; resize: vertical; line-height: 1.8; }
+/* هر کنترل یک‌خطی (ورودی، فهرست کشویی، جستجو) دقیقاً هم‌قد */
+input.adm-input, .adm-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .adm-field select, select.adm-input, .adm-search-box input { height: 46px; min-height: 46px; padding-block: 0; }
 .adm-field input:focus, .adm-field select:focus, .adm-field textarea:focus { outline: 2px solid var(--adm-accent); outline-offset: 0; border-color: transparent; }
 .adm-field.has-error input, .adm-field.has-error select, .adm-field.has-error textarea { border-color: #8a1c1c; }
 .adm-field-error { font-size: 0.78rem; color: #8a1c1c; }
@@ -261,6 +264,8 @@
 
 /* ابزار بالای لیست‌ها */
 .adm-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+/* کنار فیلترهای برچسب‌دار، پایین‌ها هم‌تراز شوند تا جستجو با بقیه در یک خط بنشیند */
+.adm-toolbar:has(.adm-field) { align-items: flex-end; }
 .adm-toolbar .grow { flex: 1; min-width: 200px; }
 
 @media (max-width: 767.98px) {
@@ -334,7 +339,7 @@ fieldset.adm-field { border: 0; padding: 0; margin: 0; }
 .adm-toggle-row { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .adm-search-box { position: relative; display: flex; align-items: center; }
 .adm-search-box svg { position: absolute; inset-inline-start: 12px; width: 16px; height: 16px; color: var(--adm-ink-2); pointer-events: none; }
-.adm-search-box input { width: 100%; min-height: 44px; padding: 0 12px; padding-inline-start: 38px; border-radius: 999px; border: 1px solid var(--adm-line); background: #fff; font-size: 16px; }
+.adm-search-box input { width: 100%; min-height: 44px; padding: 10px 12px; padding-inline-start: 38px; border-radius: 10px; border: 1px solid var(--adm-line); background: #fff; color: var(--adm-ink); font-size: 16px; line-height: 1.5; }
 .adm-search-box input:focus { outline: 2px solid var(--adm-accent); border-color: transparent; }
 .adm-filters-inline { display: flex; gap: 10px; align-items: flex-end; }
 .adm-filters-inline .adm-field { min-width: 150px; }
