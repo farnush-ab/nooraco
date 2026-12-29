@@ -15,6 +15,7 @@ import {
   LineChart,
   Package,
   Settings,
+  DatabaseBackup,
   ShieldCheck,
   Tag,
   Truck,
@@ -43,6 +44,7 @@ import { CustomersView } from "./CustomersView";
 import { PartRequestsView } from "./PartRequestsView";
 import { InsightsView } from "./InsightsView";
 import { ReportsView } from "./ReportsView";
+import { BackupView } from "./BackupView";
 import { ApprovalsView } from "./ApprovalsView";
 import { ActivityView } from "./ActivityView";
 import { InventoryView } from "./InventoryView";
@@ -83,6 +85,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "security", label: "ورود و OTP", icon: KeyRound, group: "امنیت", View: SecurityView },
   { id: "settings", label: "تنظیمات فروشگاه", icon: Settings, group: "پلتفرم", View: SettingsView },
   { id: "reports", label: "گزارش‌ها", icon: BarChart3, group: "پلتفرم", View: ReportsView },
+  { id: "backup", label: "پشتیبان‌گیری", icon: DatabaseBackup, group: "پلتفرم", View: BackupView },
 ];
 
 /** بخش‌هایی که این نقش می‌بیند و View دارند، گروه‌بندی‌شده به ترتیب SECTIONS */

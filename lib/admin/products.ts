@@ -45,7 +45,7 @@ export interface ProductActor {
 }
 export const canVerifyCompat = (a?: ProductActor) => !!a && (a.role === "owner" || a.techExpert === true);
 
-const COMPAT_FIELDS = ["compatibleMachines", "alternatives", "complements"] as const;
+export const COMPAT_FIELDS = ["compatibleMachines", "alternatives", "complements"] as const;
 
 const DUP_SKU = () => new AdminError("کد قطعه تکراری است", 409);
 
@@ -316,10 +316,10 @@ export async function sanitizeProduct(raw: unknown, mode: "create" | "update", s
   };
 }
 
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const actorName = (a?: ProductActor) => (a ? a.name || a.phone : "");
 
-function priceEntry(f: Pick<ProductT, "price" | "wholesalePrice" | "costPrice">, by: string, approvedBy = "") {
+export function priceEntry(f: Pick<ProductT, "price" | "wholesalePrice" | "costPrice">, by: string, approvedBy = "") {
   return {
     at: new Date(),
     by,

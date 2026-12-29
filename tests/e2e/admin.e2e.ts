@@ -198,8 +198,8 @@ const csvCheck: Check = async (page, width) => {
   assert.equal(await panelTitle(page), "محصولات", label);
   await page.getByRole("button", { name: "ورود و خروج اکسل" }).click();
   const dialog = page.getByRole("dialog", { name: "ورود و خروج اکسل" });
-  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("link", { name: "دانلود قالب" }).click()]);
-  assert.match(download.suggestedFilename(), /\.csv$/, `${label}: template filename`);
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("link", { name: "قالب خالی" }).click()]);
+  assert.match(download.suggestedFilename(), /\.xlsx$/, `${label}: template filename`);
 
   const header = "sku,name,category,brand,price";
   const dir = await mkdtemp(path.join(tmpdir(), "nooraco-csv-"));
@@ -212,6 +212,48 @@ const csvCheck: Check = async (page, width) => {
   await writeFile(good, `${header}\nCSV-A-${width},الف,needles,,1000\nCSV-B-${width},ب,سوزن,PIN,۲۰۰۰\n`);
   await dialog.locator('input[type="file"]').setInputFiles(good);
   await dialog.getByText("۲ محصول جدید").waitFor({ timeout: 15_000 });
+
+  // اکسل: خروجی همه‌ی محصولات، همان فایل برمی‌گردد و چیزی تازه ساخته نمی‌شود
+  const [xlsx] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("link", { name: "خروجی اکسل همه‌ی محصولات" }).click()]);
+  assert.match(xlsx.suggestedFilename(), /\.xlsx$/, `${label}: export filename`);
+  const exported = path.join(dir, "export.xlsx");
+  await xlsx.saveAs(exported);
+  await dialog.locator('input[type="file"]').setInputFiles(exported);
+  await dialog.getByText(/۰ محصول جدید، [۰-۹]+ به‌روز شد/).waitFor({ timeout: 20_000 });
+  await expectNoHorizontalScroll(page, label);
+};
+
+const activityCheck: Check = async (page, width) => {
+  const label = `/admin?s=activity@${width}`;
+  assert.equal(await panelTitle(page), "فعالیت کارکنان", label);
+  await page.getByLabel("کارمند").waitFor();
+  await page.getByRole("tab", { name: "تغییرات قیمت" }).click();
+  await page.getByLabel("جست‌وجوی کالا").waitFor();
+  await page.getByText(/هنوز تغییر قیمتی ثبت نشده است|تومان|تماس بگیرید/).first().waitFor();
+  await expectNoHorizontalScroll(page, `${label} prices`);
+  await page.getByRole("tab", { name: "عملکرد کارکنان" }).click();
+  await page.getByRole("tab", { name: "۳۰ روز اخیر" }).waitFor();
+  await page.locator("main").getByText(/— مدیر/).locator("visible=true").first().waitFor();
+  await expectNoHorizontalScroll(page, label);
+};
+
+const backupCheck: Check = async (page, width) => {
+  const label = `/admin?s=backup@${width}`;
+  assert.equal(await panelTitle(page), "پشتیبان‌گیری", label);
+  await page.getByRole("button", { name: "پشتیبان‌گیری همین حالا" }).click();
+  await expectToast(page, "پشتیبان گرفته و آزمون شد");
+  await page.getByRole("region", { name: "وضعیت پشتیبان" }).getByText(/موفق/).waitFor();
+  const first = page.locator(".adm-backup-list li").first();
+  await first.getByRole("button", { name: "آزمون بازیابی" }).click();
+  await first.getByRole("status").filter({ hasText: "آزمون موفق" }).waitFor({ timeout: 15_000 });
+  await first.getByRole("button", { name: "بازیابی…" }).click();
+  const dialog = page.getByRole("dialog", { name: "بازیابی از پشتیبان" });
+  const go = dialog.getByRole("button", { name: "بازیابی کن" });
+  assert.equal(await go.isDisabled(), true, `${label}: restore needs the confirm word`);
+  await dialog.getByLabel(/برای تأیید بنویسید/).fill("بازیابی");
+  assert.equal(await go.isDisabled(), false, `${label}: confirm word unlocks restore`);
+  await expectNoHorizontalScroll(page, `${label} restore dialog`);
+  await dialog.getByRole("button", { name: "انصراف" }).click();
   await expectNoHorizontalScroll(page, label);
 };
 
@@ -651,7 +693,7 @@ const menuFor =
     assert.deepEqual(items, expected, `menu@${width}`);
   };
 
-const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "انبار", "مشتریان", "شناخت مشتری", "تیم ادمین", "تأیید تغییرات", "فعالیت کارکنان", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه", "گزارش‌ها"];
+const OWNER_MENU = ["داشبورد", "سفارش‌ها", "پرداخت‌ها", "کیف پول مشتریان", "تخفیف‌ها", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "انبار", "مشتریان", "شناخت مشتری", "تیم ادمین", "تأیید تغییرات", "فعالیت کارکنان", "ارسال", "درخواست قطعه", "محتوای سایت", "ورود و OTP", "تنظیمات فروشگاه", "گزارش‌ها", "پشتیبان‌گیری"];
 const CATALOG_MENU = ["داشبورد", "محصولات", "دسته‌بندی‌ها", "برندها", "مدل‌های چرخ", "انبار", "محتوای سایت", "گزارش‌ها"];
 
 /** ردیف جدول با کیبورد باز می‌شود؛ پاسخ کندِ جستجوی قبلی روی نتیجه‌ی تازه نمی‌نشیند */
@@ -691,6 +733,8 @@ export const ADMIN_PAGES: PageCase[] = [
   { path: "/admin?s=machines", session: owner, check: machinesCheck },
   { path: "/admin?s=products", session: owner, check: productsCheck, ignoreConsole: [/status of 409/] },
   { path: "/admin?s=products&t=csv", session: owner, check: csvCheck, ignoreConsole: [/status of 400/] },
+  { path: "/admin?s=backup", session: owner, check: backupCheck },
+  { path: "/admin?s=activity", session: owner, check: activityCheck },
   { path: "/admin?s=content", session: owner, check: contentCheck },
   { path: "/admin?s=settings", session: owner, check: settingsCheck },
   { path: "/admin?s=security", session: owner, check: securityCheck },

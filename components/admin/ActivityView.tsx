@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "@/lib/admin-client";
-import type { ActivityEntry, StaffPerformance } from "@/lib/admin/audit";
+import type { ActivityEntry, PriceChangeEntry, StaffPerformance } from "@/lib/admin/audit";
 import { ACTION_LABEL, TEAM_ROLE_LABEL, type StaffRole } from "@/lib/roles";
 import type { SectionViewProps } from "./sections";
 import { Button } from "./ui/Button";
 import { DataList } from "./ui/DataList";
 import { Field } from "./ui/Field";
-import { faDate, fa } from "./format";
+import { faDate, fa, toman } from "./format";
 
-type Tab = "log" | "performance";
+type Tab = "log" | "prices" | "performance";
 const roleName = (r: string) => TEAM_ROLE_LABEL[r as StaffRole]?.split("—")[0].trim() || r;
 
 export function ActivityView({ state }: SectionViewProps) {
@@ -27,11 +27,14 @@ export function ActivityView({ state }: SectionViewProps) {
         <button type="button" role="tab" aria-selected={tab === "log"} className={tab === "log" ? "on" : ""} onClick={() => setTab("log")}>
           تاریخچه
         </button>
+        <button type="button" role="tab" aria-selected={tab === "prices"} className={tab === "prices" ? "on" : ""} onClick={() => setTab("prices")}>
+          تغییرات قیمت
+        </button>
         <button type="button" role="tab" aria-selected={tab === "performance"} className={tab === "performance" ? "on" : ""} onClick={() => setTab("performance")}>
           عملکرد کارکنان
         </button>
       </div>
-      {tab === "log" ? <ActivityLog team={state.team || []} /> : <Performance />}
+      {tab === "log" ? <ActivityLog team={state.team || []} /> : tab === "prices" ? <PriceLog /> : <Performance />}
     </div>
   );
 }
@@ -166,6 +169,83 @@ function Performance() {
             { key: "last", label: "آخرین فعالیت", render: (r) => (r.lastActiveAt ? faDate(r.lastActiveAt) : "—") },
           ]}
         />
+      ) : (
+        <p className="adm-muted">در حال خواندن…</p>
+      )}
+    </>
+  );
+}
+
+const priceText = (n: number | null) => (n === null ? "تماس بگیرید" : toman(n));
+function change(now: number | null, prev: number | null, first: boolean): string {
+  if (first) return priceText(now);
+  if (now === prev) return priceText(now);
+  return `${priceText(prev)} ← ${priceText(now)}`;
+}
+
+function PriceLog() {
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [items, setItems] = useState<PriceChangeEntry[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const load = useCallback(
+    async (p: number) => {
+      try {
+        const qs = new URLSearchParams({ prices: "1", page: String(p), ...(term ? { q: term } : {}) });
+        const r = await adminFetch<{ items: PriceChangeEntry[]; total: number }>(`/api/admin/activity?${qs}`);
+        setItems((prev) => (p === 1 ? r.items : [...(prev || []), ...r.items]));
+        setTotal(r.total);
+        setPage(p);
+        setError("");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "خواندن تغییرات قیمت انجام نشد");
+      }
+    },
+    [term]
+  );
+  useEffect(() => void load(1), [load]);
+
+  return (
+    <>
+      <div className="adm-filters">
+        <Field label="جست‌وجوی کالا" htmlFor="pl-q">
+          <input id="pl-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام یا کد قطعه" />
+        </Field>
+      </div>
+      {error ? (
+        <p className="adm-form-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {items ? (
+        <>
+          <DataList
+            rows={items}
+            rowKey={(r) => `${r.productId}-${r.at}`}
+            caption="تغییرات قیمت"
+            empty="هنوز تغییر قیمتی ثبت نشده است."
+            columns={[
+              { key: "name", label: "کالا", primary: true, render: (r) => `${r.name} — ${r.sku}` },
+              { key: "price", label: "قیمت خرده", render: (r) => change(r.price, r.prevPrice, r.prevPrice === null && r.prevWholesalePrice === null && r.prevCostPrice === null) },
+              { key: "wholesale", label: "قیمت عمده", render: (r) => (r.wholesalePrice === null && r.prevWholesalePrice === null ? "—" : change(r.wholesalePrice, r.prevWholesalePrice, false)), desktopOnly: true },
+              { key: "who", label: "ثبت", render: (r) => (r.approvedBy ? `${r.by}، تأیید ${r.approvedBy}` : r.by || "—") },
+              { key: "at", label: "زمان", render: (r) => faDate(r.at) },
+            ]}
+          />
+          {items.length < total ? (
+            <div className="adm-more">
+              <Button onClick={() => void load(page + 1)}>نمایش بیشتر ({fa(total - items.length)} مورد دیگر)</Button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <p className="adm-muted">در حال خواندن…</p>
       )}

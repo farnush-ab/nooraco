@@ -131,3 +131,64 @@ export async function staffPerformance(days = 30, now = new Date()): Promise<Sta
     })
     .sort((a, b) => b.actions - a.actions || b.orderSteps - a.orderSteps);
 }
+
+/* ——— تاریخچه‌ی تغییر قیمت در همه‌ی محصولات ——— */
+
+export interface PriceChangeEntry {
+  at: string;
+  productId: string;
+  name: string;
+  sku: string;
+  price: number | null;
+  prevPrice: number | null;
+  wholesalePrice: number | null;
+  prevWholesalePrice: number | null;
+  costPrice: number | null;
+  prevCostPrice: number | null;
+  by: string;
+  approvedBy: string;
+}
+
+export async function priceChanges(q: { seeCost: boolean; q?: string; page?: number }): Promise<{ items: PriceChangeEntry[]; total: number; page: number; pageSize: number }> {
+  await dbConnect();
+  const { Product } = await import("@/models/Product");
+  const pageSize = 30;
+  const page = Math.max(1, Math.floor(q.page || 1));
+  const term = (q.q || "").trim();
+  const match: Record<string, unknown> = { "priceHistory.0": { $exists: true } };
+  if (term) match.$or = [{ name: { $regex: escapeRegex(term), $options: "i" } }, { sku: { $regex: escapeRegex(term), $options: "i" } }];
+  const [res] = await Product.aggregate([
+    { $match: match },
+    { $project: { id: 1, name: 1, sku: 1, priceHistory: 1 } },
+    { $unwind: { path: "$priceHistory", includeArrayIndex: "i" } },
+    { $sort: { "priceHistory.at": -1, _id: 1 } },
+    {
+      $facet: {
+        total: [{ $count: "n" }],
+        items: [{ $skip: (page - 1) * pageSize }, { $limit: pageSize }],
+      },
+    },
+  ]);
+  /* مقدار قبلی = سطر بعدی همان محصول در تاریخچه (تاریخچه از جدید به قدیم است) */
+  const ids = [...new Set<string>((res?.items || []).map((r: { id: string }) => r.id))];
+  const hist = new Map((await Product.find({ id: { $in: ids } }, { id: 1, priceHistory: 1 }).lean()).map((p) => [p.id, p.priceHistory || []]));
+  const items: PriceChangeEntry[] = (res?.items || []).map((r: { id: string; name: string; sku: string; i: number; priceHistory: { at: Date; by: string; approvedBy?: string; price: number | null; wholesalePrice: number | null; costPrice: number | null } }) => {
+    const prev = hist.get(r.id)?.[r.i + 1] as typeof r.priceHistory | undefined;
+    const h = r.priceHistory;
+    return {
+      at: new Date(h.at).toISOString(),
+      productId: r.id,
+      name: r.name,
+      sku: r.sku,
+      price: h.price ?? null,
+      prevPrice: prev ? prev.price ?? null : null,
+      wholesalePrice: h.wholesalePrice ?? null,
+      prevWholesalePrice: prev ? prev.wholesalePrice ?? null : null,
+      costPrice: q.seeCost ? h.costPrice ?? null : null,
+      prevCostPrice: q.seeCost && prev ? prev.costPrice ?? null : null,
+      by: h.by || "",
+      approvedBy: h.approvedBy || "",
+    };
+  });
+  return { items, total: res?.total?.[0]?.n || 0, page, pageSize };
+}

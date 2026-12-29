@@ -45,6 +45,7 @@ export type AdminSection =
   | "content"
   | "security"
   | "settings"
+  | "backup"
   | "reports";
 
 /** کارهای تغییردهنده. «داشبورد»، «گزارش‌ها» و «تاریخچه‌ی فعالیت» فقط دیدنی‌اند. */
@@ -76,6 +77,7 @@ export const ALL_SECTIONS: AdminSection[] = [
   "content",
   "security",
   "settings",
+  "backup",
   "reports",
 ];
 
@@ -114,6 +116,7 @@ const MUTATORS: Record<MutateAction, Exclude<StaffRole, "owner">[]> = {
   approvals: [],
   security: [],
   settings: [],
+  backup: [],
 };
 
 export function isStaffRole(role?: string | null): role is StaffRole {
