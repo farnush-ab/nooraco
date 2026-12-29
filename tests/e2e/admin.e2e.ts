@@ -229,7 +229,7 @@ const activityCheck: Check = async (page, width) => {
   await page.getByLabel("کارمند").waitFor();
   await page.getByRole("tab", { name: "تغییرات قیمت" }).click();
   await page.getByLabel("جست‌وجوی کالا").waitFor();
-  await page.getByText(/هنوز تغییر قیمتی ثبت نشده است|تومان|تماس بگیرید/).first().waitFor();
+  await page.getByText(/هنوز تغییر قیمتی ثبت نشده است|تومان|تماس بگیرید/).locator("visible=true").first().waitFor();
   await expectNoHorizontalScroll(page, `${label} prices`);
   await page.getByRole("tab", { name: "عملکرد کارکنان" }).click();
   await page.getByRole("tab", { name: "۳۰ روز اخیر" }).waitFor();
@@ -245,7 +245,10 @@ const backupCheck: Check = async (page, width) => {
   await page.getByRole("region", { name: "وضعیت پشتیبان" }).getByText(/موفق/).waitFor();
   const first = page.locator(".adm-backup-list li").first();
   await first.getByRole("button", { name: "آزمون بازیابی" }).click();
-  await first.getByRole("status").filter({ hasText: "آزمون موفق" }).waitFor({ timeout: 15_000 });
+  const status = first.getByRole("status");
+  await status.waitFor({ timeout: 30_000 });
+  const statusText = (await status.textContent()) || "";
+  assert.match(statusText, /آزمون موفق/, `${label}: restore test — ${statusText}`);
   await first.getByRole("button", { name: "بازیابی…" }).click();
   const dialog = page.getByRole("dialog", { name: "بازیابی از پشتیبان" });
   const go = dialog.getByRole("button", { name: "بازیابی کن" });
@@ -357,7 +360,7 @@ const ordersCheck: Check = async (page, width) => {
   await visible(page, fx.online).waitFor();
   await expectNoHorizontalScroll(page, `${label} list`);
 
-  /* آنلاینِ پرداخت‌نشده: اول «پرداخت شد»، بعد تأیید ← بسته‌بندی ← ارسال با کد رهگیری */
+  /* آنلاینِ پرداخت‌نشده: اول «پرداخت شد»، بعد تأیید ← ارسال با کد رهگیری (بسته‌بندی حذف شده) */
   await visible(page, fx.online).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("اقلام").waitFor();
@@ -366,14 +369,13 @@ const ordersCheck: Check = async (page, width) => {
   await page.getByLabel("روش یا توضیح").fill("کارت به کارت");
   await page.getByRole("dialog").last().getByRole("button", { name: "پرداخت شد", exact: true }).click();
   await expectToast(page, "پرداخت ثبت شد");
-  await sheetButton(page, "تأیید شد").click();
+  await sheetButton(page, "تأیید سفارش").click();
   await expectToast(page, /تأیید شد/);
-  await sheetButton(page, "در حال بسته‌بندی").click();
-  await expectToast(page, /بسته‌بندی/);
-  await sheetButton(page, "ارسال شد").click();
+  assert.equal(await sheetButton(page, /بسته‌بندی/).count(), 0, `${label}: no packing step`);
+  await sheetButton(page, "ثبت ارسال").click();
   await expectToast(page, "کد رهگیری مرسوله را وارد کنید");
   await page.getByLabel("کد رهگیری مرسوله").fill(`PT-${width}`);
-  await sheetButton(page, "ارسال شد").click();
+  await sheetButton(page, "ثبت ارسال").click();
   await expectToast(page, /ارسال شد/);
   await dialog.getByText(`PT-${width}`).first().waitFor();
   await page.keyboard.press("Escape");
@@ -656,7 +658,7 @@ const dashboardAlertsCheck: Check = async (page, width) => {
 const teamCheck: Check = async (page, width) => {
   const label = `/admin?s=team@${width}`;
   assert.equal(await panelTitle(page), "تیم ادمین", label);
-  const name = `مدیر کاتالوگ ${width}`;
+  const name = `مسئول محتوا ${width}`;
   const phone = width === 390 ? "09120001390" : "09120001280";
   const dialog = page.getByRole("dialog");
 
@@ -664,7 +666,7 @@ const teamCheck: Check = async (page, width) => {
   await page.getByRole("button", { name: "افزودن عضو" }).click();
   await dialog.getByLabel("نام", { exact: true }).fill(name);
   await dialog.getByLabel("شماره موبایل").fill(phone);
-  await dialog.getByLabel("نقش").selectOption({ label: "مدیر کاتالوگ" });
+  await dialog.getByLabel("نقش").selectOption({ label: "مسئول محتوا" });
   await expectNoHorizontalScroll(page, `${label} form`);
   await dialog.getByRole("button", { name: "ذخیره", exact: true }).click();
   await expectToast(page, "ذخیره شد");

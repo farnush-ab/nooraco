@@ -33,9 +33,9 @@ const loginCheck: Check = async (page, width, { serverLog }) => {
 
 const adminCheck: Check = async (page, width, { base }) => {
   const label = `/admin@${width}`;
-  await page.locator(".adm-stat-card").first().waitFor({ timeout: 30_000 });
-  const products = page.locator('.adm-stat-card[data-stat="products"] .adm-stat-value');
-  assert.equal((await products.textContent())?.trim(), "۴", `${label}: products count`);
+  /* داشبورد V3: کارت شمارش دسته/برند حذف شد؛ اول «امروز» و عملکرد مالی */
+  await page.getByRole("region", { name: "امروز" }).waitFor({ timeout: 30_000 });
+  await page.getByRole("heading", { name: "عملکرد مالی" }).waitFor();
   await expectNoHorizontalScroll(page, label);
   if (width < 1024) {
     assert.equal(await inViewport(page, ".adm-sidebar"), false, `${label}: sidebar should start closed`);
