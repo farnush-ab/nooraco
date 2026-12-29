@@ -240,15 +240,21 @@ const activityCheck: Check = async (page, width) => {
 const backupCheck: Check = async (page, width) => {
   const label = `/admin?s=backup@${width}`;
   assert.equal(await panelTitle(page), "پشتیبان‌گیری", label);
+  const rows = page.locator(".adm-backup-list li");
+  const before = (await rows.count()) ? await rows.first().getAttribute("data-file") : "";
   await page.getByRole("button", { name: "پشتیبان‌گیری همین حالا" }).click();
   await expectToast(page, "پشتیبان گرفته و آزمون شد");
   await page.getByRole("region", { name: "وضعیت پشتیبان" }).getByText(/(^|\s)موفق/).waitFor();
-  const first = page.locator(".adm-backup-list li").first();
+  /* تا فهرست تازه نشده، ردیف اول هنوز پشتیبان قبلی است */
+  await page.waitForFunction((prev) => (document.querySelector(".adm-backup-list li")?.getAttribute("data-file") || prev) !== prev, before);
+  const first = rows.first();
   await first.getByRole("button", { name: "آزمون بازیابی" }).click();
   const status = first.getByRole("status");
   await status.waitFor({ timeout: 30_000 }).catch(async (err) => {
     const toasts = await page.locator(".adm-toast").allTextContents();
-    throw new Error(`${label}: no restore-test result; toasts: ${toasts.join(" | ")} — ${err}`);
+    const texts = await rows.allTextContents();
+    if (process.env.E2E_SHOTS) await page.screenshot({ path: path.join(process.env.E2E_SHOTS, `backup-fail-${width}.png`), fullPage: true });
+    throw new Error(`${label}: no restore-test result; toasts: ${toasts.join(" | ")}; rows: ${texts.slice(0, 4).join(" || ")} — ${err}`);
   });
   const statusText = (await status.textContent()) || "";
   assert.match(statusText, /آزمون موفق/, `${label}: restore test — ${statusText}`);

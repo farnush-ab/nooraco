@@ -98,7 +98,7 @@ export function BackupView(_props: SectionViewProps) {
           {data?.files.map((f) => {
             const t = tested[f.name];
             return (
-              <li key={f.name}>
+              <li key={f.name} data-file={f.name}>
                 <div>
                   <b>{faDate(f.at)}</b>
                   <span className="adm-note">
