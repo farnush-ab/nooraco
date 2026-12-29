@@ -124,10 +124,19 @@ export async function testSnapshot(buf: Buffer): Promise<TestResult> {
     counts[name] = docs.length;
     if (s.meta.counts?.[name] !== undefined && s.meta.counts[name] !== docs.length) problems.push(`${name}: ${docs.length} سند به‌جای ${s.meta.counts[name]}`);
     for (const d of docs) {
-      const err = new m(d).validateSync();
-      if (err) {
-        const first = Object.values(err.errors)[0];
-        problems.push(`${name}: سند ${String((d as { id?: string; no?: number; _id?: unknown }).id ?? (d as { no?: number }).no ?? (d as { _id?: unknown })._id)} — ${first?.path || ""} ${first?.kind || err.message}`.trim());
+      const ref = String((d as { id?: string }).id ?? (d as { no?: number }).no ?? (d as { _id?: unknown })._id);
+      let message = "";
+      try {
+        const err = new m(d).validateSync();
+        if (err) {
+          const first = Object.values(err.errors)[0];
+          message = `${first?.path || ""} ${first?.kind || err.message}`.trim();
+        }
+      } catch (e) {
+        message = e instanceof Error ? e.message.slice(0, 120) : "سند خوانا نیست";
+      }
+      if (message) {
+        problems.push(`${name}: سند ${ref} — ${message}`);
         if (problems.length >= 20) break;
       }
     }
